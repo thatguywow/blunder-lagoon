@@ -6,6 +6,8 @@ Play sixteen computer opponents, with a coach that comments on every move and a 
 
 On the website your games and settings are kept in that browser only. Nothing is sent anywhere, except that looking up a player's games asks chess.com or Lichess for them. Clearing the browser's data removes your games.
 
+You can also install it: on Android, choose "Install app" or "Add to home screen" in the browser's menu; on an iPhone, use Share, then "Add to Home Screen"; on a computer, use the install button in the address bar. After the first visit it works without the internet, and it updates itself when there is a new version.
+
 ## On your own computer
 
 This version uses the full Stockfish, which is stronger and faster, and keeps your games as files.

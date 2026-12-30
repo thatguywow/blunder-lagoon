@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Blunder Lagoon",
+  "short_name": "Blunder Lagoon",
+  "description": "Play chess against sixteen characters, with a coach that explains every move, reviews your games and lets you practise your own mistakes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#302e2b",
+  "theme_color": "#262421",
+  "categories": ["games", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

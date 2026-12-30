@@ -8,12 +8,12 @@ const note = (text, label, act) => {
 // Two open tabs would overwrite each other's games, so the newest one takes over.
 if (navigator.locks) await new Promise((mine) => {
   navigator.locks.request('blunder-lagoon', { steal: true }, () => { mine(); return new Promise(() => {}); }).catch(() => {
-    worker?.terminate(); for (const e of engines.values()) e.terminate(); events?.dispatchEvent(new Event('taken'));
+    taken = true; worker?.terminate(); for (const e of engines.values()) e.terminate(); events?.dispatchEvent(new Event('taken'));
     note('Blunder Lagoon is open in another tab.', 'Use it here', () => location.reload());
   });
 });
 
-var worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), events = null, count = 0, engines = new Map();
+var worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), events = null, taken = false, count = 0, engines = new Map();
 function engine({ engine: id, start, stop, line }) {
   if (stop) { engines.get(id)?.terminate(); engines.delete(id); return; }
   if (!start) { engines.get(id)?.postMessage(line); return; }
@@ -47,3 +47,30 @@ document.getElementById('saved').textContent = settings;
 await import('./board.js');
 if (!saved) note('This browser does not let the page save anything, so your games will be gone when you close it.', 'OK', () => document.getElementById('webNote').remove());
 else if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.(); // asks to keep the games; Firefox would show a question
+
+const screen = () => document.body.dataset.screen, dialog = () => document.querySelector('dialog[open]');
+
+// ---------- works offline, and updates itself ----------
+// A new version takes over right after opening the app, or while it is out of sight, but never
+// where a reload would lose something: in a lesson, a practice round, a review or an import.
+if (navigator.serviceWorker) try {
+  const sw = navigator.serviceWorker, had = !!sw.controller; let touched = false;
+  addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+  const reg = await sw.register(new URL('./sw.js', import.meta.url), { updateViaCache: 'none' });
+  const calm = () => !dialog() && !['lesson', 'drill', 'games'].includes(screen()) && document.getElementById('main').dataset.mode === 'play';
+  const swap = () => { if (reg.waiting && sw.controller && !taken && (document.hidden || !touched) && calm()) reg.waiting.postMessage('use'); };
+  const watch = () => reg.installing?.addEventListener('statechange', swap);
+  sw.addEventListener('controllerchange', () => { if (had && !taken) location.reload(); });
+  reg.addEventListener('updatefound', watch); watch(); swap();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) swap(); else reg.update().catch(() => {}); });
+} catch (e) { console.error(e); } // then it only works online
+
+// ---------- the phone's back button, when installed: one step back instead of closing the app ----------
+if (matchMedia('(display-mode: standalone)').matches) {
+  const guard = () => { if (history.state !== 'in') history.pushState('in', ''); };
+  addEventListener('click', (e) => { if (e.isTrusted) guard(); }); // browsers only count steps that follow a touch
+  addEventListener('popstate', () => {
+    const back = document.getElementById('titleBack');
+    if (dialog()) dialog().close(); else if (screen() !== 'bots' && !back.hidden) back.click(); else if (screen() !== 'bots') document.querySelector('#rail [data-go=bots]').click(); else history.back();
+  });
+}

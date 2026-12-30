@@ -18,6 +18,10 @@ test('the website builds with only relative imports of files that are there', ()
     assert.ok(fs.existsSync(at(`dist/${from.slice(2)}`)), `${f} imports ${from}`);
   }
   const page = fs.readFileSync(at('dist/index.html'), 'utf8');
+  const sw = fs.readFileSync(at('dist/sw.js'), 'utf8'), kept = JSON.parse(/FILES = (\{[^}]+\})/.exec(sw)[1]);
+  for (const f of [...names.filter((n) => n !== 'sw.js'), 'index.html', 'style.css', 'manifest.json', 'node/fs.js', 'engine/stockfish-19-lite-single.js', 'engine/stockfish-19-lite-single.wasm']) assert.match(kept[f] || '', /^sha256-/, `${f} is kept for offline use`);
+  assert.match(sw, /VERSION = '.{12}'/);
+  for (const i of JSON.parse(fs.readFileSync(at('dist/manifest.json'), 'utf8')).icons) assert.ok(fs.existsSync(at(`dist/${i.src}`)), i.src);
   assert.match(page, /src="start\.js"/); assert.doesNotMatch(page, /(src|href)="\//);
 });
 
