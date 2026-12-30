@@ -526,11 +526,13 @@ function drawReview() {
   drawGraph();
   if (review !== 'summary' || !S.summary) { if (!S.summary) $('table').innerHTML = ''; return; }
   const { you, rival: them } = S.summary, num = (o, k) => o.count[k] || 0;
-  const row = (k) => `<tr><td>${num(you, k)}</td><th>${icon(k)}${CLASS[k][4]}</th><td>${num(them, k)}</td></tr>`;
-  const phase = (k) => (you.phases[k] === null && them.phases[k] === null ? '' : `<tr><td>${pct(you.phases[k])}</td><th>${cap(k)}</th><td>${pct(them.phases[k])}</td></tr>`);
+  // four columns, the same in every row: the word, your number, the icon, the other player's number
+  const line = (words, a, b, mid = '', attrs = '') => `<tr ${attrs}><th scope="row">${words}</th><td>${a}</td><td class="mid" aria-hidden="true">${mid}</td><td>${b}</td></tr>`;
+  const row = (k) => line(CLASS[k][4], num(you, k), num(them, k), icon(k), `class="kind" style="--kind:${CLASS[k][1]}"`);
+  const phase = (k) => (you.phases[k] === null && them.phases[k] === null ? '' : line(cap(k), pct(you.phases[k]), pct(them.phases[k])));
   const text = (x) => x.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const html = `<table><thead><tr><td><span class="face">${myFace()}</span>${text(prefs.name)}</td><th>${S.opening || ''}</th><td><span class="face">${portrait(rival())}</span>${rival().name}</td></tr></thead><tbody><tr class="acc"><td><b class="${S.you}">${pct(you.accuracy)}</b></td><th>Accuracy</th><td><b class="${S.you === 'w' ? 'b' : 'w'}">${pct(them.accuracy)}</b></td></tr>`
-    + Object.keys(CLASS).filter((k) => k !== 'forced' || num(you, k) + num(them, k)).map(row).join('') + `</tbody><tbody><tr><th colspan="3" class="sub">Accuracy by phase</th></tr>${['opening', 'middlegame', 'endgame'].map(phase).join('')}</tbody></table>`;
+  const html = `<table><thead>${line(S.opening || '', `<span class="face">${myFace()}</span>${text(prefs.name)}`, `<span class="face">${portrait(rival())}</span>${rival().name}`)}</thead><tbody>${line('Accuracy', `<b class="${S.you}">${pct(you.accuracy)}</b>`, `<b class="${S.you === 'w' ? 'b' : 'w'}">${pct(them.accuracy)}</b>`, '', 'class="acc"')}</tbody><tbody>`
+    + Object.keys(CLASS).filter((k) => k !== 'forced' || num(you, k) + num(them, k)).map(row).join('') + `</tbody><tbody><tr><th colspan="4" class="sub">Accuracy by phase</th></tr>${['opening', 'middlegame', 'endgame'].map(phase).join('')}</tbody></table>`;
   if ($('table').dataset.sum !== html.replace(/fc\d+/g, '')) { $('table').dataset.sum = html.replace(/fc\d+/g, ''); $('table').innerHTML = html; }
 }
 // White's winning chance after every move: white area is White's share, like the bar beside the board.
