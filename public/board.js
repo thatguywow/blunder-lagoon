@@ -380,6 +380,7 @@ function drawChat() {
   if (quiet) return;
   const r = rival(), box = $('chat'), quick = !prefs.chat ? [] : S.lesson && !S.result ? [...(coachBook().length ? [['Remind me', 'remind']] : []), ['What is the plan?', 'plan'], ['Any advice?', 'advice']] : answers(S), key = [r.id, talk.text, talk.mine, talk.typing, quick.map((q) => q[0]), prefs.chat].join('|');
   if (box.dataset.bot !== r.id) { box.dataset.bot = r.id; box.dataset.key = ''; box.innerHTML = portrait(r) + '<div class="col" role="log"></div>'; }
+  box.toggleAttribute('data-coach', !!S.lesson);
   const av = box.querySelector('.av'); av.dataset.mood = talk.mood; av.toggleAttribute('data-think', !S.result && S.turn !== S.you);
   if (box.dataset.key === key) return;
   const before = box.dataset.said, said = talk.typing ? '…' : talk.text; box.dataset.key = key; box.dataset.said = said + talk.mine;
@@ -387,6 +388,10 @@ function drawChat() {
   if (before !== box.dataset.said || !col.children.length) {
     const dots = document.createElement('div'); dots.className = 'typing'; dots.innerHTML = '<b></b><b></b><b></b>';
     col.replaceChildren(...(talk.mine ? [bubble('mine', talk.mine)] : []), ...(!prefs.chat ? [] : talk.typing ? [bubble('', dots)] : talk.text ? [bubble('', talk.text)] : []));
+    // On a phone the chat keeps its height, so the board stays put: a long answer gets smaller letters, and if that is not enough it takes the place of the player's words.
+    const full = () => phone.matches && [...col.children].some((d) => d.offsetHeight > col.clientHeight);
+    const fit = () => { col.classList.remove('long'); if (full()) col.classList.add('long'); return !full(); };
+    if (!fit() && col.querySelector('.mine')) { col.querySelector('.mine').remove(); fit(); }
   }
   $('chips').replaceChildren(...quick.map(([words, kind]) => { const b = document.createElement('button'); b.textContent = words; b.onclick = () => ask(words, kind); return b; }));
 }

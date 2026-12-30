@@ -281,15 +281,19 @@ textarea.field { flex: 1; min-width: 0; height: 42px; padding: 10px 11px; resize
   body:is([data-screen=game], [data-screen=lesson], [data-screen=drill]) main { height: 100%; min-height: 0; }
   body:is([data-screen=game], [data-screen=lesson], [data-screen=drill]) .panel { min-height: 0; } .flow { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   .play, .title { flex: none; }
-  main { --safe: env(safe-area-inset-bottom, 0px); --room: min(100vw, 100dvh - 335px - var(--safe)); } main:not([data-mode=play]) { --room: min(100vw, 100dvh - 369px - var(--safe)); }
+  main { --safe: env(safe-area-inset-bottom, 0px); --room: min(100vw, 100dvh - 335px - var(--coach, 0px) - var(--safe)); } main:not([data-mode=play]) { --room: min(100vw, 100dvh - 369px - var(--safe)); }
   body:is([data-screen=lesson], [data-screen=drill]) main { --room: min(100vw, 100dvh - 350px - var(--safe)); }
   body[data-screen=game] .title { height: 40px; } [data-screen=game] .side { height: 32px; } main:not([data-mode=play]) .side { height: 26px; } main:not([data-mode=play]) .side .face { width: 22px; height: 22px; }
-  #chat { min-height: 62px; grid-template-columns: 48px 1fr; } #chat .av { width: 48px; height: 48px; } #chat .col { min-height: 48px; } .chips { padding-top: 5px; } main[data-mode=play] #coach { padding-top: 7px; padding-bottom: 6px; } .chips button { min-height: 30px; }
+  /* the player's words stand to the right of the answer; the coach explains more, so he gets a taller box */
+  #chat { height: 62px; min-height: 0; grid-template-columns: 48px 1fr; } #chat[data-coach] { height: 88px; } #chat .av { width: 48px; height: 48px; align-self: center; }
+  #chat .col { height: 100%; min-height: 0; max-height: none; grid-template-columns: auto auto; justify-content: space-between; align-content: safe center; overflow: hidden auto; scrollbar-width: none; } #chat .long .say:not(.mine) { font-size: 12.5px; line-height: 1.15; padding: 3px 10px; }
+  #chat .say { grid-row: 1; grid-column: 1; padding: 7px 12px; } #chat .say.mine { display: block; grid-column: 2; align-self: center; margin: 0 9px 0 8px; padding: 6px 11px; white-space: nowrap; }
+  body:has(#chat[data-coach]) main[data-mode=play] { --coach: 26px; } .chips { padding-top: 5px; } main[data-mode=play] #coach { padding-top: 7px; padding-bottom: 6px; } .chips button { min-height: 30px; }
   .nav { position: static; } .nav button, #moves { height: 34px; } #moves td button { padding: 3px 7px; }
   .acts { position: static; min-height: 0; padding: 7px 12px calc(7px + env(safe-area-inset-bottom)); } .acts button { height: 42px; } .acts.flat { padding: 3px 6px calc(3px + env(safe-area-inset-bottom)); } .acts.flat button { height: 44px; gap: 0; } .acts.flat .ic { width: 21px; height: 21px; }
 }
 @media (max-width: 800px) and (min-height: 501px) and (max-height: 700px) {
-  body[data-screen=game] .title { height: 38px; } main { --room: min(100vw, 100dvh - 323px - var(--safe)); } main:not([data-mode=play]) { --room: min(100vw, 100dvh - 312px - var(--safe)); } main:not([data-mode=play]) .side { display: none; }
+  body[data-screen=game] .title { height: 38px; } main { --room: min(100vw, 100dvh - 323px - var(--coach, 0px) - var(--safe)); } main:not([data-mode=play]) { --room: min(100vw, 100dvh - 312px - var(--safe)); } main:not([data-mode=play]) .side { display: none; }
   body:is([data-screen=lesson], [data-screen=drill]) main { --room: min(100vw, 100dvh - 262px - var(--safe)); }
 }
 /* the card at the end of a game must fit on a small board */
