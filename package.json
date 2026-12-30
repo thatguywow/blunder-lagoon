@@ -1,0 +1,10 @@
+{
+  "name": "blunder-lagoon",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "build": "node tools/build-web.js"
+  }
+}

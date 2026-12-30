@@ -1,0 +1,12 @@
+# the player's own games and settings
+data/
+games/
+# the Windows/Linux/Mac engine, downloaded separately
+vendor/
+# built by tools/build-web.js
+dist/
+node_modules/
+# only on this computer
+drafts/
+.claude/
+CLAUDE.md

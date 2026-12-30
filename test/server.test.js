@@ -1,0 +1,233 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { Chess, uci } from '../chess.js';
+import { bookMoves } from '../lessons.js';
+
+const PORT = 8971, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-')), env = { ...process.env, PORT, CHESS_DATA: dir, GRADE_MS: 120, PACE_MS: 60 };
+const root = path.join(import.meta.dirname, '..');
+let srv;
+const start = () => new Promise((ok) => { srv = spawn('node', ['server.js'], { cwd: root, env }); srv.stdout.once('data', ok); srv.stderr.pipe(process.stderr); });
+const stop = () => new Promise((ok) => { srv.once('exit', ok); srv.kill(); });
+before(start);
+after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const post = async (name, data = {}, headers = {}) => {
+  const r = await fetch(`http://127.0.0.1:${PORT}/api/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(data) });
+  return { code: r.status, ...(await r.json()) };
+};
+const view = async () => {
+  const ac = new AbortController(), r = await fetch(`http://127.0.0.1:${PORT}/api/events`, { signal: ac.signal }), rd = r.body.getReader();
+  let s = ''; while (!s.includes('\n\n')) s += Buffer.from((await rd.read()).value).toString();
+  ac.abort(); return JSON.parse(s.slice(6));
+};
+const until = async (ok) => { for (let i = 0; i < 200; i++) { const v = await view(); if (ok(v)) return v; await new Promise((r) => setTimeout(r, 50)); } assert.fail('timed out'); };
+
+test('Stockfish replies by itself and moves are graded', async () => {
+  assert.equal((await post('player/move', { move: 'e2e5' })).code, 400);
+  assert.equal((await post('player/move', { move: 'e2e4' })).code, 200);
+  assert.equal((await post('player/move', { move: 'd2d4' })).code, 400); // not their turn
+  const v = await until((x) => x.moves.length === 2 && x.evals.every(Boolean));
+  assert.equal(v.moves[1].by, 'rival'); assert.equal(v.turn, 'w'); assert.ok(v.best.uci);
+  assert.equal(v.grades[0].cls, 'book'); assert.match(v.grades[0].text, /King's Pawn Opening/);
+});
+
+test('a blunder is explained and can be practised', async () => {
+  await post('player/new', { you: 'w', bot: 'stockfish', fen: 'k7/8/8/3q4/4P3/8/8/K7 w - - 0 1' });
+  await until((v) => v.evals[0]);
+  await post('player/move', { move: 'a1b1' });
+  const v = await until((x) => x.grades[0]);
+  assert.equal(v.grades[0].cls, 'blunder'); assert.match(v.grades[0].tip, /Better was exd5\. It wins Black's queen/);
+  assert.deepEqual((await post('player/position', { ply: 0 })).legal.sort(), ['a1b1', 'a1b2', 'e4d5', 'e4e5']);
+  const good = await post('player/attempt', { ply: 0, move: 'e4d5' }), poor = await post('player/attempt', { ply: 0, move: 'e4e5' });
+  assert.deepEqual([good.ok, good.best, poor.ok, poor.cls], [true, true, false, 'blunder']);
+  assert.equal((await post('player/attempt', { ply: 0, move: 'e4e8' })).code, 400);
+  assert.equal((await post('player/position', { ply: 99 })).code, 400);
+});
+
+test('takeback undoes both moves, also while Stockfish thinks', async () => {
+  await post('player/new', { you: 'w', bot: 'stockfish' });
+  await post('player/move', { move: 'e2e4' });
+  await post('player/takeback');
+  await new Promise((r) => setTimeout(r, 700));
+  let v = await view();
+  assert.equal(v.moves.length, 0); assert.equal(v.legal.length, 20);
+  await post('player/move', { move: 'd2d4' });
+  await until((x) => x.moves.length === 2);
+  await post('player/takeback');
+  v = await view();
+  assert.equal(v.moves.length, 0); assert.equal(v.evals.length, 1);
+});
+
+test('mate ends the game with a summary and a PGN; a restart loses nothing', async () => {
+  await post('player/new', { you: 'w', fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1' });
+  await post('player/move', { move: 'a1a8' });
+  await until((x) => x.result && x.evals.every(Boolean));
+  await stop(); await start();
+  const v = await until((x) => x.evals.every(Boolean));
+  assert.deepEqual(v.result, { score: '1-0', reason: 'checkmate' });
+  assert.equal(v.grades[0].cls, 'best'); assert.equal(v.summary.you.accuracy > 99, true); assert.equal(v.evals[1].won, 'w');
+  assert.match(fs.readFileSync(path.join(dir, 'games', v.id + '.pgn'), 'utf8'), /1\. Ra8# 1-0/);
+});
+
+test('as Black, Stockfish opens; resign, choice of bot, bad FEN', async () => {
+  await post('player/new', { you: 'b', bot: 'juno' });
+  const v = await until((x) => x.moves.length === 1);
+  assert.equal(v.turn, 'b'); assert.equal(v.bot, 'juno');
+  assert.equal((await post('player/new', { bot: 'nobody' })).code, 400);
+  await post('player/resign'); assert.equal((await view()).result.score, '1-0');
+  assert.match((await post('player/new', { fen: 'nonsense' })).error, /not a full position/);
+  assert.match((await post('player/new', { fen: '8/8/8/8/8/8/8/K7 w - - 0 1' })).error, /exactly one king/);
+});
+
+test('past games are listed and can be opened for review', async () => {
+  const { games } = await post('player/games'), mate = games.find((g) => g.result?.reason === 'checkmate');
+  assert.ok(games.length >= 3 && mate);
+  assert.equal((await post('player/open', { id: mate.id })).code, 200);
+  const v = await until((x) => x.id === mate.id && x.summary);
+  assert.match(v.summary.text, /you won/);
+  assert.equal((await post('player/open', { id: '../current' })).code, 400);
+  assert.equal((await post('player/open', { id: '1' })).code, 400);
+});
+
+test('other sites are refused', async () => {
+  assert.equal((await post('player/resign', {}, { 'content-type': 'text/plain' })).code, 415);
+  const code = await new Promise((ok) => http.get({ host: '127.0.0.1', port: PORT, path: '/', headers: { host: 'evil.example' } }, (r) => { r.resume(); ok(r.statusCode); }));
+  assert.equal(code, 403);
+});
+
+test('a game can start from an opening or an endgame', async () => {
+  await post('player/new', { you: 'w', bot: 'stockfish', start: 'italian' }); // Black to move, so the bot answers
+  const v = await until((x) => x.moves.length === 6);
+  assert.match(v.opening, /Italian|Giuoco|Two Knights/); assert.deepEqual(v.moves.slice(0, 2).map((m) => m.by), ['you', 'rival']);
+  await post('player/new', { you: 'w', bot: 'pip', start: 'kq' });
+  const e = await view(); assert.equal(e.opening, ''); assert.match(e.fens[0], /^4k3\/8/);
+  assert.equal((await post('player/new', { fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1' })).code, 400); // stalemate already
+});
+test('a practice game after a lesson: the coach plays the lesson lines, then its own moves', async () => {
+  assert.equal((await post('player/new', { lesson: { id: 'nothing', mode: 'learn' } })).code, 400);
+  await post('player/new', { lesson: { id: 'italian', mode: 'learn' } });
+  let v = await until((x) => x.moves.length === 0); assert.deepEqual([v.bot, v.you, v.lesson], ['coach', 'w', { id: 'italian', mode: 'learn' }]);
+  const sans = [];
+  for (let i = 0; i < 4; i++) {
+    const mine = bookMoves('italian', 'learn', sans); assert.equal(mine.length, 1);
+    const g = new Chess(v.fens.at(-1)); await post('player/move', { move: uci(g.parse(mine[0])) });
+    const reply = [...sans, mine[0]]; v = await until((x) => x.moves.length === reply.length + 1);
+    assert.ok(bookMoves('italian', 'learn', reply).includes(v.moves.at(-1).san)); sans.push(mine[0], v.moves.at(-1).san);
+  }
+  await post('player/new', { lesson: { id: 'italian', mode: 'defend' } });
+  v = await until((x) => x.you === 'b' && x.moves.length === 1); assert.equal(v.moves[0].san, 'e4');
+  await post('player/move', { move: 'a7a6' }); await until((x) => x.moves.length === 3); // off the lesson
+});
+
+test('clock: runs after both sides moved, adds the increment, and time can run out', async () => {
+  assert.equal((await post('player/new', { time: { base: 1 } })).code, 400);
+  const live = new AbortController(), page = await fetch(`http://127.0.0.1:${PORT}/api/events`, { signal: live.signal });
+  (async () => { try { for await (const _ of page.body); } catch { /* closed below */ } })(); // a page that stays open
+  await post('player/new', { you: 'w', bot: 'pip', time: { base: 10, inc: 3 } });
+  await post('player/move', { move: 'e2e4' });
+  let v = await until((x) => x.moves.length === 2);
+  assert.equal(v.clock.running, 'w');
+  await new Promise((r) => setTimeout(r, 500));
+  await post('player/move', { move: 'd2d4' });
+  v = await view(); assert.ok(v.clock.w > 12000 && v.clock.w < 12700, `${v.clock.w}`);
+  await until((x) => x.moves.length === 4);
+  await post('player/new', { you: 'w', bot: 'pip', time: { base: 10, inc: 0 } });
+  await post('player/move', { move: 'e2e4' });
+  await until((x) => x.moves.length === 2);
+  await new Promise((r) => setTimeout(r, 9500));
+  v = await until((x) => x.result);
+  assert.deepEqual(v.result, { score: '0-1', reason: 'time' }); assert.equal(v.clock.w, 0);
+  assert.equal((await post('player/takeback')).code, 400);
+  live.abort();
+});
+test('the clock stands still while no page is open', async () => {
+  await post('player/new', { you: 'w', bot: 'pip', time: { base: 10, inc: 0 } });
+  await post('player/move', { move: 'e2e4' });
+  const a = await until((x) => x.moves.length === 2);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.ok(a.clock.w - (await view()).clock.w < 700);
+});
+const practice = () => post('player/practice');
+const settled = async (ok) => { for (let i = 0; i < 300; i++) { const r = await practice(); if (!r.checking && ok(r)) return r; await new Promise((f) => setTimeout(f, 50)); } assert.fail('timed out'); };
+test('imported games are checked by themselves, and their mistakes can be practised, completed and deleted', async () => {
+  // White leaves the queen on h5 where the knight takes it, and later lets a mate through.
+  const pgn = '[White "ann"]\n[Black "cy"]\n[Result "0-1"]\n\n1. e4 e5 2. Qh5 Nf6 3. a3 Nxh5 4. f3 d5 5. g4 Qh4+ 6. Ke2 0-1';
+  const { ids: [id] } = await post('player/import', { pgn, me: 'ann' });
+  let r = await settled((x) => x.todo.some((s) => s.id === id));
+  const spot = r.todo.find((s) => s.id === id && s.ply === 4); assert.ok(spot, 'the lost queen');
+  assert.deepEqual([spot.cls, spot.kind, spot.phase, spot.you, spot.guest.name], ['blunder', 'hanging', 'opening', 'w', 'cy']);
+  assert.notEqual((await view()).id, id); // the board was left alone
+  assert.ok((await post('player/games')).games.find((g) => g.id === id).accuracy);
+  const at = { id, ply: 4 }, info = await post('player/spot', at);
+  assert.equal(info.played.san, 'a3'); assert.match(info.played.text, /queen on h5/); assert.equal(info.before.uci, 'g8f6'); assert.ok(info.clues.idea && info.clues.piece.includes(info.clues.sq));
+  const bad = await post('player/try', { ...at, moves: [], move: 'a2a3' }), good = await post('player/try', { ...at, moves: [], move: info.best.uci });
+  assert.deepEqual([bad.ok, bad.reply.san, good.ok, good.best], [false, 'Nxh5', true, true]);
+  assert.equal((await post('player/try', { ...at, moves: [], move: 'a2a5' })).code, 400);
+  const next = await post('player/answer', { ...at, moves: [info.best.uci] }); assert.equal(typeof next.on, 'boolean'); assert.ok(next.san);
+  assert.equal((await post('player/spot', { id: '../current', ply: 0 })).code, 400); assert.equal((await post('player/spot', { id, ply: 999 })).code, 400);
+  // Completed positions move to their own list, and stay there over a restart.
+  await post('player/solved', { ...at, tries: 2, helped: true });
+  await stop(); await start(); r = await practice();
+  assert.ok(!r.todo.some((s) => s.key === spot.key)); assert.deepEqual([r.done[0].key, r.done[0].solved.tries, r.done[0].solved.helped], [spot.key, 2, true]);
+  await post('player/drop', { keys: [spot.key] }); assert.ok(!(await practice()).done.some((s) => s.key === spot.key));
+  await post('player/restore', { keys: [spot.key] }); assert.ok((await practice()).done.some((s) => s.key === spot.key));
+  assert.equal((await post('player/drop', { keys: ['__proto__'] })).code, 400);
+});
+test('deleting the game on the board leaves an empty board and starts nothing', async () => {
+  await post('player/new', { you: 'b', bot: 'pip' }); const v = await until((x) => x.moves.length === 1);
+  await post('player/move', { move: 'e7e5' }); await until((x) => x.moves.length === 3); await post('player/resign'); await until((x) => x.result);
+  await post('player/delete', { ids: [v.id] }); await new Promise((f) => setTimeout(f, 400));
+  const e = await view(); assert.ok(e.idle && e.id !== v.id); assert.deepEqual([e.moves.length, e.legal.length, e.result], [0, 0, null]);
+  assert.equal((await post('player/move', { move: 'e2e4' })).code, 400);
+  await post('player/new', { you: 'w', bot: 'pip' }); assert.equal((await view()).idle, false);
+});
+test('games from other sites are imported once, reviewed, and cannot go on', async () => {
+  const pgn = '[White "ann"]\n[Black "bo<b>"]\n[Date "2026.11.02"]\n[Result "0-1"]\n[BlackElo "900"]\n[Termination "bo won by resignation"]\n\n1. f3 {[%clk 0:01:00]} e5 2. g4 d5 3. e4 Qh4+ 4. Ke2 0-1';
+  const one = await post('player/import', { pgn, me: 'ann' });
+  assert.equal(one.ids.length, 1); assert.equal((await post('player/import', { pgn, me: 'ann' })).known, 1);
+  const id = one.ids[0];
+  await post('player/open', { id });
+  const s = await until((x) => x.id === id && x.summary);
+  assert.deepEqual([s.guest.name, s.guest.rating, s.you, s.result.score, s.result.reason], ['bob', 900, 'w', '0-1', 'resignation']);
+  assert.ok(s.grades.every(Boolean));
+  const listed = (await post('player/games')).games.find((g) => g.id === id);
+  assert.equal(listed.guest.name, 'bob'); assert.equal(listed.played, '2026-11-02');
+  assert.equal((await post('player/takeback')).code, 400);
+  assert.match((await post('player/import', { pgn: 'nothing here', me: 'w' })).error, /could not be read|no game/);
+});
+test('settings are kept over a restart and sent with the page', async () => {
+  assert.equal((await post('player/settings', { prefs: { evalbar: false, threats: true }, lessons: { 'italian learn': { seen: [0], mem: [] } } })).code, 200);
+  await post('player/settings', { prefs: { name: '</script>' } });
+  await stop(); await start();
+  const page = await (await fetch(`http://127.0.0.1:${PORT}/`)).text(), saved = JSON.parse(/id="saved">(.*?)<\/script>/.exec(page)[1]);
+  assert.deepEqual([saved.prefs.evalbar, saved.prefs.threats, saved.prefs.name, saved.lessons['italian learn'].seen], [false, true, '</script>', [0]]);
+  assert.equal((await post('player/settings', { prefs: { '../x': 1 } })).code, 400);
+});
+
+test('an analysis board: both sides are moved, and a move from an earlier position replaces the rest', async () => {
+  assert.equal((await post('player/board', { fen: 'nonsense' })).code, 400);
+  assert.equal((await post('player/board', { fen: 'k7/8/8/3q4/4P3/8/8/K7 w - - 0 1' })).code, 200);
+  let v = await until((x) => x.evals[0]);
+  assert.ok(v.free); assert.equal(v.turn, 'w');
+  await post('player/move', { move: 'e4d5', ply: 0 }); await post('player/move', { move: 'a8b7', ply: 1 });
+  v = await until((x) => x.moves.length === 2 && x.evals.every(Boolean));
+  assert.deepEqual(v.moves.map((m) => m.san), ['exd5', 'Kb7']); assert.equal(v.turn, 'w'); // nobody answers by itself
+  await post('player/move', { move: 'e4e5', ply: 0 });
+  v = await until((x) => x.moves.length === 1 && x.grades[0]);
+  assert.equal(v.moves[0].san, 'e5'); assert.equal(v.grades[0].cls, 'blunder'); assert.equal(v.turn, 'b');
+  assert.equal((await post('player/move', { move: 'e5e6', ply: 1 })).code, 400);
+});
+
+test('games can be deleted and brought back', async () => {
+  const list = async () => (await post('player/games')).games.map((g) => g.id), all = await list();
+  assert.ok(all.length > 2);
+  const gone = all.slice(-2); await post('player/delete', { ids: gone });
+  assert.deepEqual(await list(), all.filter((id) => !gone.includes(id)));
+  await post('player/undelete', { ids: gone }); assert.deepEqual(await list(), all);
+  await post('player/delete', { ids: ['../settings', '..\\current'] }); assert.deepEqual(await list(), all); // only ids of games
+});

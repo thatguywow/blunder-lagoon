@@ -1,0 +1,114 @@
+// Rates moves and sums up a game. Pure functions over stored Stockfish evaluations.
+// Move classes follow the expected-points model that Chess.com describes, and accuracy follows
+// the formula that Lichess publishes (https://lichess.org/page/accuracy).
+import { START, Chess, from, to, isCapture } from './chess.js';
+import { comment, facts, isSacrifice } from './commentary.js';
+import { opening } from './openings.js';
+
+export const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+export const MARK = { brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', miss: '?', blunder: '??' };
+
+export function winChance(e) { // White's winning chance in percent
+  if (e.won) return e.won === 'w' ? 100 : 0;
+  if (e.mate !== undefined) return e.mate > 0 ? 100 : 0;
+  return 100 / (1 + Math.exp(-0.00368208 * e.cp));
+}
+export function rate(loss) {
+  return loss < 2 ? 'excellent' : loss < 5 ? 'good' : loss < 10 ? 'inaccuracy' : loss < 20 ? 'mistake' : 'blunder';
+}
+
+// The opening reached after n moves. Only games from the normal starting position have one.
+export const named = (game, n = game.moves.length) => ((game.startFen || START) === START ? opening(game.moves.slice(0, n).map((x) => x.san)) : { ply: 0, name: '' });
+const men = (fen) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
+
+// game: { id, you, moves }, fens: position before each move and after the last, evals: per position.
+export class Grader {
+  cache = new Map();
+  grade(game, fens, i) {
+    const a = game.evals[i], b = game.evals[i + 1], m = game.moves[i];
+    if (!m || !a || !b || a.fen !== fens[i] || b.fen !== fens[i + 1] || !a.lines.length) return null;
+    const before = i ? this.grade(game, fens, i - 1) : null;
+    const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, before?.cls].join('|');
+    if (!this.cache.has(key)) {
+      if (this.cache.size > 2000) this.cache.clear();
+      this.cache.set(key, this.work(game, fens, i, a, b, m, before));
+    }
+    return this.cache.get(key);
+  }
+  work(game, fens, i, a, b, m, before) {
+    const white = fens[i].split(' ')[1] === 'w', own = (e) => (white ? winChance(e) : 100 - winChance(e));
+    const top = a.lines[0], isTop = top.uci === m.uci, mates = !!b.won;
+    const prev = i && men(fens[i - 1]) !== men(fens[i]) ? game.moves[i - 1].uci : undefined; // only if it captured
+    const chanceBefore = own(a), chanceAfter = isTop ? Math.max(own(b), chanceBefore) : own(b);
+    const loss = isTop || mates ? 0 : Math.max(0, chanceBefore - chanceAfter);
+    const g = new Chess(fens[i]), move = g.parse(m.uci), book = named(game);
+    const name = (n) => named(game, n).name;
+    const second = a.lines[1] ? own(a.lines[1]) : 0, recapture = prev && isCapture(move) && prev.slice(2, 4) === m.uci.slice(2, 4);
+    let cls = isTop || mates ? 'best' : rate(loss);
+    if (a.lines.length === 1 && g.moves().length === 1) cls = 'forced';
+    else if (i < book.ply && loss < 10) cls = 'book';
+    else if (loss < 2 && !mates && chanceAfter >= 45 && second < 97 && isSacrifice(fens[i], m.uci)) cls = 'brilliant';
+    else if (isTop && !mates && !recapture && chanceAfter - second >= 10 && second < 90
+      && !facts(g, move, 0).some((x) => x.kind === 'win' || x.kind === 'take')) cls = 'great';
+    // The opponent slipped and the chance was not used, but nothing was lost compared with before.
+    else if (loss >= 10 && before?.loss >= 10 && chanceAfter >= 100 - before.chance - 5) cls = 'miss';
+    const words = comment({ fen: fens[i], move: m.uci, prev, cls, before: a, after: b, chanceBefore, chanceAfter,
+      you: game.free ? (white ? 0 : 1) : game.you === 'w' ? 0 : 1, opening: i < book.ply && name(i + 1) !== name(i) ? name(i + 1) : '' });
+    return { cls, loss, chance: chanceBefore, ...words, best: { uci: top.uci, san: top.line[0], line: top.line } };
+  }
+}
+
+const mean = (x) => x.reduce((p, c) => p + c, 0) / x.length;
+const spread = (x) => { const m = mean(x); return Math.sqrt(mean(x.map((v) => (v - m) ** 2))); };
+const moveAccuracy = (loss) => Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669 + 1));
+
+export function phases(fens) { // opening, middlegame or endgame for each position
+  let stage = 0;
+  return fens.map((f, i) => {
+    const pieces = f.split(' ')[0].replace(/[^nbrq]/gi, '').length;
+    if (pieces <= 6) stage = 2; else if (stage < 1 && (i >= 20 || pieces <= 10)) stage = 1;
+    return ['opening', 'middlegame', 'endgame'][stage];
+  });
+}
+
+const ADVICE = {
+  mated: ['walked into checkmate', 'Before each move, look at every check your opponent has.'],
+  hanging: ['left a piece open to capture', 'Before you let go of a piece, ask what your opponent can take.'],
+  tactic: ['allowed a fork, pin or other tactic', 'After choosing a move, look for the most annoying answer to it.'],
+  missed: ['missed a strong chance', 'On every turn look at checks first, then captures, then threats.'],
+  position: ['slowly made your position worse', 'When nothing is forced, improve your least active piece.'],
+};
+
+export function summarise(game, fens, grades, result, number) {
+  if (grades.some((g) => !g)) return null;
+  const chances = game.evals.map(winChance), n = grades.length, stage = phases(fens), out = {};
+  // Lichess: moves count for more where the game was swinging, then mixed with the harmonic mean.
+  const size = Math.min(Math.max(2, Math.floor(n / 10)), 8), weights = [];
+  for (let i = 0; i < n; i++) { const end = Math.max(size, i + 2); weights.push(Math.min(12, Math.max(0.5, spread(chances.slice(Math.max(0, end - size), end))))); }
+  const accuracy = (idx) => {
+    if (!idx.length) return null;
+    const acc = idx.map((i) => moveAccuracy(grades[i].loss)), w = idx.map((i) => weights[i]);
+    return (acc.reduce((s, a, k) => s + a * w[k], 0) / w.reduce((x, y) => x + y, 0) + acc.length / acc.reduce((s, a) => s + 1 / Math.max(1, a), 0)) / 2;
+  };
+  for (const who of ['you', 'rival']) {
+    const idx = game.moves.map((m, i) => i).filter((i) => (game.moves[i].by === 'you') === (who === 'you')), count = {};
+    idx.forEach((i) => (count[grades[i].cls] = (count[grades[i].cls] || 0) + 1));
+    out[who] = { accuracy: accuracy(idx), count, phases: Object.fromEntries(['opening', 'middlegame', 'endgame'].map((p) => [p, accuracy(idx.filter((i) => stage[i] === p))])) };
+  }
+  const mine = grades.map((g, i) => ({ ...g, i })).filter((g) => game.moves[g.i].by === 'you'), wrong = mine.filter((g) => BAD.includes(g.cls));
+  out.key = grades.map((g, i) => i).filter((i) => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(grades[i].cls));
+
+  const won = result && result.score !== '1/2-1/2' && (result.score === '1-0') === (game.you === 'w');
+  const text = [!result || result.score === '*' ? '' : result.score === '1/2-1/2' ? 'A draw.' : won ? 'Well played, you won.' : 'You lost this one, but there is something to take from it.'];
+  const rated = Object.entries(out.you.phases).filter(([, a]) => a !== null).sort((x, y) => y[1] - x[1]);
+  if (rated.length > 1 && rated[0][1] - rated.at(-1)[1] > 5) text.push(`Your ${rated[0][0]} was your best phase and your ${rated.at(-1)[0]} the weakest.`);
+  const turn = [...wrong].sort((x, y) => y.loss - x.loss)[0];
+  if (turn && turn.loss >= 10) text.push(`Your costliest move was ${number(turn.i)}.`);
+  const causes = {};
+  wrong.forEach((g) => { const c = (causes[g.why] ??= [0, 0]); c[0]++; c[1] += g.loss; });
+  const main = Object.entries(causes).map(([k, [n1, cost]]) => [k, n1, cost]).sort((x, y) => y[2] - x[2])[0]; // the habit that cost most
+  if (main) { const [what, tip] = ADVICE[main[0]]; text.push(`${main[1] === 1 ? 'Once' : main[1] === 2 ? 'Twice' : `${main[1]} times`} you ${what}. ${tip}`); }
+  else if (mine.length) text.push('You made no real mistakes.');
+  out.text = text.filter(Boolean).join(' ');
+  return out;
+}

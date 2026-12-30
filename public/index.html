@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#262421">
+<title>Blunder Lagoon</title>
+<meta name="description" content="Play chess against sixteen characters, with a coach that explains every move, reviews your games and lets you practise your own mistakes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2335656b'/%3E%3Cpath fill='%23efe4cc' d='M7.2 18.2c0-3.200 1.700-4.700 3.600-6.300-1.600.3-2.800 1-3.800 2.200L4 12.600c.9-3 2.600-6 5.600-8L9.800 2l2.800 1.700c4.600.6 7.200 4 7.200 9 0 2.200-.4 3.900-1 5.500z'/%3E%3Cpath fill='%23e08a4a' d='M5.600 19.400h14.400V22H5.600z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="game">
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs></defs></svg>
+<nav id="rail" aria-label="Menu">
+  <button data-go="bots"></button><button data-go="openings"></button><button data-go="practice"></button><button data-go="games"></button><button data-go="stats"></button><button data-go="settings"></button>
+  <button id="me" data-go="settings" aria-label="Your profile"><span class="face" id="meFace"></span><span id="meName"></span></button>
+</nav>
+<main id="main">
+  <section class="play" aria-label="Board">
+    <div class="side rival"><div class="face" id="rivalFace"></div><div class="who"><div><strong id="rivalName"></strong><small id="rivalRating"></small></div><div class="taken" id="rivalTaken"></div></div><time class="clock" id="rivalClock" hidden></time></div>
+    <div class="row">
+      <div class="eval" id="eval" role="img"><span id="evalNum"></span></div>
+      <div class="board" id="board">
+        <div id="squares"></div><div id="pieces"></div>
+        <svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+        <div id="badge" hidden></div><div id="promo" hidden></div>
+        <div id="over" role="dialog" aria-label="Game over" hidden></div>
+      </div>
+    </div>
+    <div class="side you"><div class="face" id="youFace"></div><div class="who"><div><strong id="youName"></strong></div><div class="taken" id="youTaken"></div></div><time class="clock" id="youClock" hidden></time></div>
+  </section>
+  <section class="panel" aria-label="Game">
+    <header class="title"><button id="titleBack" class="bare" aria-label="Back" hidden></button><h1 id="title"></h1><button id="titleMenu" class="bare" aria-label="Options"></button></header>
+
+    <div class="screen" data-name="bots">
+      <button id="resume" hidden></button>
+      <div class="talk big" id="pickTalk"></div>
+      <div class="scroll" id="botList"></div>
+      <footer class="start"><div class="times" id="quickTimes" hidden></div><div class="optbar"><button id="timeOpen" class="btn" aria-expanded="false" aria-controls="quickTimes"></button><button id="optOpen" class="btn"></button><div class="colours" role="radiogroup" aria-label="Your colour"></div></div><button class="go huge" id="choose">Play</button></footer>
+    </div>
+
+    <div class="screen" data-name="options">
+      <div class="talk big" id="optTalk"></div>
+      <div class="optbar"><button id="optToggle" aria-expanded="true" class="btn"></button><div class="colours" role="radiogroup" aria-label="Your colour"></div></div>
+      <div class="scroll" id="optBody"></div>
+      <footer><button class="go huge" id="startGame">Play</button></footer>
+    </div>
+
+    <div class="screen" data-name="game">
+      <div class="flow" id="flow">
+      <div class="talk" id="chat"></div><div class="chips" id="chips"></div>
+      <div id="coach"><div id="coachFace"></div><div class="line"><span id="coachIcon"></span><h2 id="coachHead">Connecting</h2><span id="chip" hidden></span></div><div id="coachText" role="status"></div><div id="busy" role="progressbar" aria-label="Checking the game" aria-valuemin="0" aria-valuemax="100" hidden><b></b><span></span></div><div id="coachBtns"></div></div>
+      <div id="engine" hidden></div>
+      <div id="review" hidden><div class="graph"><svg id="graph" viewBox="0 0 360 96" role="img" aria-label="White's winning chance and the rating of each move"></svg><div id="tip" hidden></div></div><div id="table"></div></div>
+      <div id="opening"></div>
+      <div id="moves" tabindex="0" aria-label="Moves"></div>
+      </div>
+      <div class="nav"><button id="first" aria-label="First move"></button><button id="prev" aria-label="Previous move"></button><button id="next" aria-label="Next move"></button><button id="end" aria-label="Latest move"></button></div>
+      <div class="acts" id="acts"></div>
+      <div class="small"><button class="bare" id="download" title="Download this game as PGN"></button><button class="bare" id="flip" title="Flip the board (F)"></button><button class="bare" id="mute" title="Sound"></button><button class="bare" id="gear" title="Settings"></button></div>
+    </div>
+
+    <div class="screen" data-name="openings">
+      <div class="talk" id="openTalk"></div>
+      <div class="find"><input class="field" id="openFind" type="search" placeholder="Search openings" aria-label="Search openings" spellcheck="false"></div>
+      <div class="filter" id="openKinds" role="group" aria-label="Show"></div>
+      <div class="scroll" id="openList"></div>
+    </div>
+    <div class="screen" data-name="lesson">
+      <div class="flow">
+        <div class="talk" id="lessonTalk"><div id="lessonFace"></div><div class="say" id="lessonSay" role="status"></div></div>
+        <div id="lessonBar" hidden><b></b></div>
+        <div id="lessonBtns"></div>
+        <div id="lessonMore"></div>
+      </div>
+    </div>
+    <div class="screen" data-name="practice"><div class="scroll" id="practiceBody"></div><footer hidden><button class="go huge" id="drillGo">Start</button></footer></div>
+    <div class="screen" data-name="drill">
+      <div class="flow">
+        <div id="drillTop"><span id="drillCount"></span><div id="drillBar"></div></div>
+        <div class="talk" id="drillTalk"><div id="drillFace"></div><div class="say" id="drillSay" role="status"></div></div>
+        <div id="drillBtns"></div>
+        <div id="drillMore"></div>
+      </div>
+    </div>
+    <div class="screen" data-name="games"><div class="scroll">
+      <div id="importCard"><h3>Analyse a game or position</h3>
+        <div class="bar"><textarea class="field" id="pgnText" rows="1" aria-label="Game link, PGN, FEN or player name" placeholder="Link, PGN, FEN or player" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea><label class="btn file" title="Open a PGN file"><input type="file" id="pgnFile" aria-label="Open a PGN file" accept=".pgn,.txt,application/x-chess-pgn,application/vnd.chess-pgn,text/plain"></label></div>
+        <div id="importInfo" role="status"></div><div id="importWho"></div><button id="importGo" class="go" hidden>Open</button>
+        <div id="accounts"></div><div id="latest"></div></div>
+      <div id="gamesBody"></div></div></div>
+    <div class="screen" data-name="stats"><div class="scroll" id="statsBody"></div></div>
+    <div class="screen" data-name="settings"><div class="scroll" id="settingsBody"></div></div>
+  </section>
+</main>
+<div id="toast" role="alert" hidden></div>
+<dialog id="resignDlg"><h2>Resign this game?</h2><p>It counts as a loss. You can still review it.</p><div class="two"><button class="btn" data-close>Keep playing</button><button id="resignYes" class="btn red">Resign</button></div></dialog>
+<dialog id="sureDlg"><h2></h2><p></p><div class="two"><button class="btn" data-close>Keep them</button><button id="sureYes" class="btn red">Delete</button></div></dialog>
+<dialog id="menuDlg" class="sheetdlg" aria-label="Options"><div id="menuList"></div></dialog>
+<script type="application/json" id="saved">{"saved":0}</script>
+<script type="module" src="board.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+
+/* website version only */
+#webNote { position: fixed; inset: auto 16px 24px; z-index: 99; margin: auto; max-width: 400px; padding: 18px; border-radius: 12px; background: #fff; color: #262421; text-align: center; box-shadow: 0 8px 40px #000a; }
+#webNote p { margin: 0 0 14px; font-weight: 600; } #webNote .go { padding: 10px 22px; color: #fff; }
