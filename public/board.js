@@ -1385,6 +1385,7 @@ events.onmessage = (e) => {
   if (screen === 'games' && old && S.result && !old.result) FILL.games();
   if (screen === 'practice' && old && old.id !== S.id) FILL.practice();
   runPremove();
+  $('loading')?.remove(); // the page is complete now
 };
 events.addEventListener('checked', (e) => { checks = JSON.parse(e.data).checking; if (screen === 'practice') FILL.practice(); else if (screen === 'games' && !picking) freshAccuracy(); });
 events.addEventListener('settings', (e) => { // changed on another page

@@ -75,7 +75,8 @@ main[data-riding] #coach { opacity: .6; } #coach { transition: opacity .2s; }
 #badge { position: absolute; width: calc(var(--size) / 24 + 5px); height: calc(var(--size) / 24 + 5px); margin: calc(var(--size) / -48) 0 0 calc(var(--size) / -32); border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: calc(var(--size) / 42); pointer-events: none; box-shadow: 0 1px 3px #0007; animation: pop .28s var(--ease); }
 #promo { position: absolute; width: 12.5%; z-index: 6; background: #fff; box-shadow: 0 4px 16px #000a; border-radius: 4px; overflow: hidden; animation: fade .12s; }
 #promo button { display: block; width: 100%; aspect-ratio: 1; background: #fff; } #promo button:hover { background: #d9e6c8; } #promo svg { width: 100%; height: 100%; display: block; }
-#over { position: absolute; z-index: 7; left: 50%; top: 50%; width: min(330px, 92%); max-height: 100%; translate: -50% -50%; background: var(--panel); border-radius: 12px; box-shadow: 0 18px 60px #000b; overflow: hidden; animation: rise .4s var(--ease); touch-action: auto; }
+#loading { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; background: var(--page); } #loading svg { width: 96px; height: 96px; }
+#over { position: absolute; z-index: 7; left: 50%; top: 50%; width: min(330px, 92%); max-height: 100%; translate: -50% -50%; background: var(--panel); border-radius: 12px; box-shadow: 0 18px 60px #000b; overflow: hidden auto; scrollbar-width: none; animation: rise .4s var(--ease); touch-action: auto; }
 #over header { position: relative; padding: 16px 40px 13px; text-align: center; background: #45413d; } #over.won header { background: #4f7d2a; } #over h2 { margin: 0; font-size: 24px; font-weight: 800; } #over header p { margin: 1px 0 0; color: #ffffffd0; } #over .bare { position: absolute; right: 6px; top: 6px; color: #fff; }
 .versus { display: flex; justify-content: center; gap: 34px; padding: 15px 14px 4px; text-align: center; } .versus .face { width: 66px; height: 66px; margin: 0 auto 5px; border: 3px solid transparent; border-radius: 9px; } .versus .won .face { border-color: var(--go); } .versus b { display: block; font-size: 19px; } .versus small { color: var(--soft); }
 .tally { display: flex; justify-content: center; gap: 20px; padding: 8px; } .tally span { display: flex; align-items: center; gap: 6px; font-weight: 700; }
@@ -243,8 +244,8 @@ textarea.field { flex: 1; min-width: 0; height: 42px; padding: 10px 11px; resize
   #rail { order: 2; position: sticky; bottom: 0; z-index: 10; width: 100%; height: calc(52px + env(safe-area-inset-bottom)); flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); } #rail button { flex: 1; height: 44px; } #rail #me { display: none; } #rail button.on { box-shadow: inset 0 3px 0 var(--go); }
   body[data-screen=game] #rail, body[data-screen=lesson] #rail, body[data-screen=drill] #rail { display: none; }
   main { --room: min(100vw, 100dvh - 304px); width: 100%; flex-direction: column; align-items: center; gap: 0; padding: 0; }
-  .title { width: 100%; height: 44px; background: var(--page); } .title h1 { font-size: 16px; } body[data-screen=game] #titleMenu { display: grid; position: absolute; right: 6px; }
-  body:not([data-screen=game]):not([data-screen=lesson]):not([data-screen=drill]) .title { position: sticky; top: 0; z-index: 9; background: var(--deep); }
+  .title { width: 100%; height: 44px; background: var(--page); position: sticky; top: 0; z-index: 9; } .title h1 { font-size: 16px; } body[data-screen=game] #titleMenu { display: grid; position: absolute; right: 6px; }
+  body:not([data-screen=game]):not([data-screen=lesson]):not([data-screen=drill]) .title { background: var(--deep); }
   .play { gap: 0; width: var(--size); } .row { flex-direction: column; height: auto; gap: 0; } .board, #squares { border-radius: 0; }
   .side { height: 38px; padding: 0 8px; gap: 8px; } .side .face { width: 28px; height: 28px; } .side .who { display: flex; align-items: center; gap: 9px; min-width: 0; } .clock { font-size: 18px; min-width: 84px; padding: 3px 9px; }
   [data-screen=game] main[data-mode=play] #chat:not([hidden]) ~ .rival { height: 28px; } [data-screen=game] main[data-mode=play] #chat:not([hidden]) ~ .rival .face { display: none; }
@@ -273,6 +274,10 @@ textarea.field { flex: 1; min-width: 0; height: 42px; padding: 10px 11px; resize
   body[data-screen=drill] .side, body[data-screen=lesson] .side { display: none; } body[data-screen=drill] main, body[data-screen=lesson] main { --room: min(100vw, 100dvh - 262px); }
   /* a review needs the room for the coach's words */
   main[data-mode=walk] { --room: min(100vw, 100dvh - 312px); } main[data-mode=walk] .side { display: none; } main[data-mode=walk] #coach { min-height: 142px; } main:not([data-mode=play]) #coach { grid-template-columns: 48px 1fr; padding-bottom: 4px; } #coachFace .av { width: 48px; height: 48px; } }
+/* the card at the end of a game must fit on a small board */
+@media (max-width: 480px) and (min-height: 501px), (max-width: 800px) and (min-height: 501px) and (max-height: 760px) {
+  #over header { padding: 10px 40px 8px; } #over h2 { font-size: 22px; } .versus { padding-top: 10px; } .versus .face { width: 58px; height: 58px; margin-bottom: 3px; } #over .do { padding: 6px 14px 13px; gap: 8px; } #over .do .go { height: 46px; } #over .do .btn { height: 40px; }
+}
 /* sharp screens can use finer steps, so the board fills the width */
 @media (max-width: 800px) and (min-resolution: 2dppx) { main { --size: round(down, var(--room), 4px); } }
 @media (max-width: 800px) and (min-resolution: 3dppx) { main { --size: round(down, var(--room), calc(8px / 3)); } }
