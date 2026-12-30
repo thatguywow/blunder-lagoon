@@ -67,7 +67,10 @@ let retry = null;                       // practice on an earlier position: { i,
 const FILES = 'abcdefgh';
 let screen = 'game';                    // which panel is open
 let from = null;                        // where the back arrow of a menu page leads
-const preview = () => screen === 'bots' || screen === 'options'; // choosing a game: the board shows its start
+let begun = '';                         // the game that was started on this page, so it counts before its first move
+const waiting = (g) => !!g && !g.free && !g.result && !g.moves.length && g.id !== begun; // nobody pressed Play yet
+// Choosing a game: the board shows its start and nothing can be moved. The same on the other pages until a game is started.
+const preview = () => screen === 'bots' || screen === 'options' || (MENU.includes(screen) && !L && !D && waiting(S));
 const BOARD = { id: 'free', name: 'Analysis board', free: true, mood: 'calm', about: '', hello: [''] };
 const playerOf = (g) => (g.free ? BOARD : g.guest ? { ...g.guest, id: `guest ${g.guest.name}`, guest: true, mood: 'calm', about: '', hello: [''] } : botOf(g.bot));
 const rival = () => (preview() ? botOf(opt.bot) : playerOf(S));
@@ -85,7 +88,7 @@ const ply = () => (at === null ? S.fens.length - 1 : at);
 const turnAt = () => S.fens[ply()].split(' ')[1];
 const myTurn = () => !S.result && (S.free || S.turn === S.you) && !sent;
 const mine = (p) => !!p && (p < 'a' ? 'w' : 'b') === (S.free ? turnAt() : S.you);
-const running = (g) => !!g && !g.free && g.moves.length > 0 && !g.result; // a game that can go on
+const running = (g) => !!g && !g.free && !g.result && !g.idle && !waiting(g); // a game that can go on
 const touch = matchMedia('(pointer: coarse)');
 const phone = matchMedia('(max-width: 800px) and (min-height: 501px), (max-width: 800px) and (orientation: portrait)');
 
@@ -672,7 +675,7 @@ function open(name) {
   if (drag) endDrag();
   // Settings can be opened in the middle of anything, and the back arrow returns there.
   if (!MENU.includes(name)) from = null;
-  else if (screen === 'game' ? S?.moves.length || S?.free : ['lesson', 'options'].includes(screen) || (screen === 'drill' && name === 'settings')) from = screen;
+  else if (screen === 'game' ? S && !waiting(S) : ['lesson', 'options'].includes(screen) || (screen === 'drill' && name === 'settings')) from = screen;
   if (L && name !== 'lesson' && !(name === 'settings' && from === 'lesson')) { endLesson(); if (from === 'lesson') from = null; }
   if (D && name !== 'drill' && !(name === 'settings' && from === 'drill')) { endDrill(); if (from === 'drill') from = null; }
   screen = name; sel = null; promoAsk = null; flipped = false; arrows = []; marks = [];
@@ -1388,6 +1391,7 @@ events.onmessage = (e) => {
   S = G;
   if (lost) { lost = false; toast(''); }
   if (show?.of !== undefined && ply() !== show.of) show = null;
+  if (S.moves.length || (old && old.id !== S.id && !S.idle)) begun = S.id;
   const fresh = !!old && old.id !== S.id, back = !!old && !fresh && !S.free && S.moves.length < old.moves.length;
   if (!old || old.pos !== S.pos) {
     sent = null; show = null; hintStep = 0; retry = null;
