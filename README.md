@@ -30,7 +30,7 @@ Only fetching games from chess.com or Lichess needs the internet.
 - Stats: results, accuracy and progress.
 - Settings: twelve boards and nine piece sets to mix, and all switches. They are kept in `data/settings.json`, so they stay after a refresh and are the same in every browser.
 - Works on phone-sized screens, upright and sideways.
-- Board: drag or click to move. Move during the bot's turn to queue premoves, right-click cancels them. Right-drag draws arrows, right-click marks a square, Shift/Ctrl/Alt change colour. Arrow keys step through moves, F flips, H gives a hint.
+- Board: drag or click to move. Move during the bot's turn to queue premoves, right-click (or a tap on an empty square) cancels them, and Settings can switch them off. Right-drag draws arrows, right-click marks a square, Shift/Ctrl/Alt change colour. Arrow keys step through moves, F flips, H gives a hint.
 
 ## How it works
 

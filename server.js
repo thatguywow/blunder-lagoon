@@ -382,7 +382,7 @@ const actions = {
   'player/games': () => ({
     games: archived().slice(0, 600).map((f) => {
       const g = readGame(f);
-      return { id: g.id, you: g.you, bot: g.bot, guest: g.guest, free: g.free, played: g.played, moves: Math.ceil(g.moves.length / 2), result: g.result, accuracy: g.accuracy, clock: g.clock && { base: g.clock.base, inc: g.clock.inc }, opening: named(g).name };
+      return { id: g.id, you: g.you, bot: g.bot, guest: g.guest, free: g.free, played: g.played, moves: Math.ceil(g.moves.length / 2), result: g.result, accuracy: g.accuracy, clock: g.clock && { base: g.clock.base, inc: g.clock.inc }, opening: named(g).name, own: g.startFen !== START };
     }),
   }),
   // Positions from the player's own games where they went wrong, newest first.

@@ -196,7 +196,7 @@ test('games from other sites are imported once, reviewed, and cannot go on', asy
   assert.deepEqual([s.guest.name, s.guest.rating, s.you, s.result.score, s.result.reason], ['bob', 900, 'w', '0-1', 'resignation']);
   assert.ok(s.grades.every(Boolean));
   const listed = (await post('player/games')).games.find((g) => g.id === id);
-  assert.equal(listed.guest.name, 'bob'); assert.equal(listed.played, '2026-11-02');
+  assert.equal(listed.guest.name, 'bob'); assert.equal(listed.own, false); assert.equal(listed.played, '2026-11-02');
   assert.equal((await post('player/takeback')).code, 400);
   assert.match((await post('player/import', { pgn: 'nothing here', me: 'w' })).error, /could not be read|no game/);
 });

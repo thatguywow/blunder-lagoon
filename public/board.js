@@ -26,7 +26,7 @@ const ARROW = { plain: '#ffaa00', shift: '#81b64c', ctrl: '#eb6150', alt: '#52b0
 const $ = (id) => document.getElementById(id), boardEl = $('board'), piecesEl = $('pieces');
 
 // ---------- settings: kept by the chess server, so they are the same after a refresh and in every browser ----------
-const prefs = { theme: 'lagoon', pieces: 'lagoon', coords: true, evalbar: true, legal: true, sound: true, autoqueen: false, grades: true, voice: false, chat: true, threats: false, suggest: false, engine: false, speed: 'normal', playon: true, faults: 'all', name: 'You', icon: 'n', accounts: [], handles: [], look: 0, openings: 'all' };
+const prefs = { theme: 'lagoon', pieces: 'lagoon', coords: true, evalbar: true, legal: true, sound: true, autoqueen: false, grades: true, premove: true, voice: false, chat: true, threats: false, suggest: false, engine: false, speed: 'normal', playon: true, faults: 'all', name: 'You', icon: 'n', accounts: [], handles: [], look: 0, openings: 'all' };
 const opt = { bot: 'mabel', colour: 'w', time: null, start: 'standard', fen: '' }; // for the next game
 const progress = {}; // opening lessons: { 'italian learn': { seen: [line numbers], mem: [] } }
 const kept = { prefs, opt, lessons: progress }, stored = { prefs: {}, opt: {}, lessons: {} };
@@ -86,6 +86,7 @@ const turnAt = () => S.fens[ply()].split(' ')[1];
 const myTurn = () => !S.result && (S.free || S.turn === S.you) && !sent;
 const mine = (p) => !!p && (p < 'a' ? 'w' : 'b') === (S.free ? turnAt() : S.you);
 const running = (g) => !!g && !g.free && g.moves.length > 0 && !g.result; // a game that can go on
+const touch = matchMedia('(pointer: coarse)');
 const phone = matchMedia('(max-width: 800px) and (min-height: 501px), (max-width: 800px) and (orientation: portrait)');
 
 function grid(fen) {
@@ -131,7 +132,7 @@ function targets(a, g = shownGrid()) {
   if (retry) return retry.move ? [] : retry.legal.filter((m) => m.startsWith(a));
   if (S.free) return mine(g.get(a)) && !sent ? new Chess(S.fens[ply()]).moves().map(uci).filter((m) => m.startsWith(a)) : [];
   if (!live() || S.result || !mine(g.get(a))) return [];
-  return myTurn() && !premoves.length ? S.legal.filter((m) => m.startsWith(a)) : premoveTargets(g, a);
+  return myTurn() && !premoves.length ? S.legal.filter((m) => m.startsWith(a)) : prefs.premove ? premoveTargets(g, a) : [];
 }
 
 // ---------- sound: short wooden taps made on the spot ----------
@@ -191,6 +192,7 @@ function apply2(n, m) { // on an analysis board: the new move replaces what came
   at = null; sel = null; show = null; hintStep = 0; moveSound(san); draw();
 }
 function runPremove() {
+  if (!prefs.premove) premoves = []; // switched off on another page
   if (!premoves.length || !myTurn()) return;
   const m = premoves.shift();
   const ok = S.legal.includes(m) ? m : S.legal.includes(m.slice(0, 4)) ? m.slice(0, 4) : null;
@@ -401,8 +403,14 @@ const cap = (w) => w[0].toUpperCase() + w.slice(1);
 const pct = (x) => (x === null ? '–' : x.toFixed(1));
 const weak = (g) => BAD.includes(g?.cls);
 const reasonText = (r) => (!r.reason || r.score === '*' ? '' : r.reason === 'stalemate' ? 'Stalemate.' : /^(same|fifty|not)/.test(r.reason) ? cap(r.reason) + '.' : `${r.reason.startsWith('time') ? 'On' : 'By'} ${r.reason}.`);
-// What the coach says now: { icon, head, text: [paragraphs], buttons: [[label, action, main?]] }
+// What the coach says now: { icon, head, text: [paragraphs], buttons: [[label, action, main?, icon?]] }
+const lookingBack = () => !live() && !preview() && !review && !retry && !S.result && !S.free && !S.idle; // at an earlier position of a running game
 function coach() {
+  const c = coachWords();
+  if (lookingBack()) c.buttons = [['Resume', () => go(1e9), true, 'next'], ...(c.buttons || [])];
+  return c;
+}
+function coachWords() {
   if (retry) return retryWords();
   if (review === 'summary') return S.summary ? { head: 'Game review', text: [S.summary.text] } : { head: 'Going through your game', text: ['I look at every position with Stockfish, then we talk about it.'], busy: true };
   if (S.free) return boardWords();
@@ -412,7 +420,7 @@ function coach() {
   }
   const i = show?.best ? show.of : graded(), m = S.moves[i], g = m && S.grades[i];
   if (!m) return !live() ? startWords()
-    : S.turn === S.you ? { head: 'Your move', text: ['Drag a piece, or click it and then a square.'] } : { head: `${rival().name} starts`, text: [] };
+    : S.turn === S.you ? { head: 'Your move', text: [`Drag a piece, or ${touch.matches ? 'tap' : 'click'} it and then a square.`] } : { head: `${rival().name} starts`, text: [] };
   if (!prefs.grades && !review) return { head: !live() ? m.san : S.turn === S.you ? 'Your move' : `${rival().name} is thinking`, text: show?.text ? [show.text] : [] };
   if (!g) return { head: `Checking ${m.san}`, text: [] };
   const out = { cls: g.cls, e: S.evals[i + 1], head: `${m.san} ${CLASS[g.cls][0]}`, text: [g.text], buttons: [] };
@@ -430,12 +438,12 @@ function coach() {
 }
 function startWords() { // before the first move
   const key = S.summary?.key || [], mine = key.filter((i) => S.moves[i].by === 'you' && weak(S.grades[i])).length;
-  return { head: 'Start of the game', text: review ? [`${S.opening ? `The opening is the ${S.opening}. ` : ''}${key.length ? `${key.length === 1 ? 'One key move' : `${key.length} key moves`} to look at${mine ? `, ${mine} of them yours to improve` : ''}.` : 'No single move decided this game.'}`, 'Go move by move with Next, or straight to the next key move.'] : [] };
+  return { head: 'Start of the game', text: review ? [`${S.opening ? `The opening is the ${S.opening}. ` : ''}${key.length ? `${key.length === 1 ? 'One key move' : `${key.length} key moves`} to look at${mine ? `, ${mine} of them yours to improve` : ''}.` : 'No single move decided this game.'}`, key.length ? 'Go move by move with Next, or straight to the next key move.' : 'Go move by move with Next.'] : [] };
 }
 function boardWords() { // on an analysis board
   const m = S.moves[ply() - 1], g = m && S.grades[ply() - 1], e = S.evals[ply()], side = turnAt() === 'w' ? 'White' : 'Black';
   const where = !e ? 'Looking at the position.' : !e.top.length ? (e.won ? `Checkmate. ${e.won === 'w' ? 'White' : 'Black'} has won.` : 'The game is drawn here.') : `${{ level: 'The position is level' }[sideLabel(e)] || sideLabel(e).replace(' better', ' is better')}. The best move is ${e.top[0].line[0]}.`;
-  return g ? { cls: g.cls, e, head: `${m.san} ${CLASS[g.cls][0]}`, text: [g.text, g.tip, where] } : { e, head: e && !e.top.length ? 'The end' : `${side} to move`, text: [where, ...(S.moves.length ? [] : ['Move the pieces of both sides to try ideas.'])] };
+  return g ? { cls: g.cls, e, head: `${m.san} ${CLASS[g.cls][0]}`, text: e?.won ? [where] : [g.text, g.tip, where] } : { e, head: e && !e.top.length ? 'The end' : `${side} to move`, text: [where, ...(S.moves.length ? [] : ['Move the pieces of both sides to try ideas.'])] };
 }
 function drawBusy(on) { // how far the check of a whole game has come
   const box = $('busy'); box.hidden = !on; if (!on) return;
@@ -451,11 +459,13 @@ function drawCoach() {
   const key = JSON.stringify([c.cls, c.head, c.text, (c.buttons || []).map((b) => b[0]), c.e, c.busy ? 0 : ply(), retry?.i]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
+  if (box.dataset.about !== `${c.head} ${show?.of}`) { box.dataset.about = `${c.head} ${show?.of}`; if (phone.matches) $('flow').scrollTop = 0; } // new words start at the top
   $('coachIcon').innerHTML = c.cls ? icon(c.cls) : ''; $('coachHead').textContent = c.head;
   const chip = $('chip'); chip.hidden = !c.e; if (c.e) { chip.textContent = signed(c.e); chip.className = whiteBetter(c.e) ? '' : 'b'; }
   const t = $('coachText'); t.classList.remove('fresh'); void t.offsetWidth; t.classList.add('fresh');
-  t.replaceChildren(...c.text.filter(Boolean).map((x) => { const p = document.createElement('p'); p.textContent = x; return p; }));
-  $('coachBtns').replaceChildren(...(c.buttons || []).map(([label, fn, main]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; b.className = main ? 'go' : 'btn'; return b; }));
+  t.replaceChildren(...c.text.filter(Boolean).map((x) => { const p = document.createElement('p'); p.textContent = x.replace(/(\d\.(?:\.\.)?) (?=[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]|O-O)/g, '$1\u00a0'); return p; })); // a move stays with its number
+  $('coachBtns').classList.toggle('resume', lookingBack());
+  $('coachBtns').replaceChildren(...(c.buttons || []).map(([label, fn, main, i]) => { const b = document.createElement('button'); b.textContent = label; if (i) b.insertAdjacentHTML('beforeend', ICON[i]); b.onclick = fn; b.className = main ? 'go' : 'btn'; return b; }));
   if (prefs.voice && c.cls && window.speechSynthesis) {
     const words = [c.head, ...c.text].join('. ').replace(/\.\./g, '.');
     const more = spoken && words.startsWith(spoken) ? words.slice(spoken.length) : null; // the comment grew: read only the new part, after the rest
@@ -463,13 +473,13 @@ function drawCoach() {
   }
 }
 const whiteBetter = (e) => (e.won ? e.won === 'w' : e.mate !== undefined ? e.mate > 0 : e.cp >= 0);
-const signed = (e) => (e.won ? '#' : e.mate !== undefined ? `${e.mate > 0 ? '+' : '-'}M${Math.abs(e.mate)}` : `${e.cp >= 0 ? '+' : '-'}${(Math.abs(e.cp) / 100).toFixed(2)}`);
+const signed = (e) => (e.won ? '#' : e.mate !== undefined ? `${e.mate > 0 ? '+' : '-'}M${Math.abs(e.mate)}` : `${e.cp > 0 ? '+' : e.cp < 0 ? '-' : ''}${(Math.abs(e.cp) / 100).toFixed(2)}`);
 function numberedLine(fen, sans) { // "8... Qa5+ 9. Bd2 Qb5"
   let [, turn, , , , n] = fen.split(' ');
   return sans.map((s, i) => { const w = turn === 'w', out = w ? `${n}. ${s}` : (i ? s : `${n}... ${s}`); if (!w) n++; turn = w ? 'b' : 'w'; return out; }).join(' ');
 }
 function drawEngine() {
-  const e = S.evals[ply()], box = $('engine'); box.hidden = !(prefs.engine || S.free) || review === 'summary' || riding || (!!retry && !retry.note?.ok); // the lines would give the answer away
+  const e = S.evals[ply()], box = $('engine'); box.hidden = !(prefs.engine || S.free) || review === 'summary' || riding || (!!retry && !retry.note?.ok) || (!!e && !e.top.length); // nothing to say after mate, and otherwise the lines would give the answer away
   if (box.hidden) return;
   const html = `<header><span>Stockfish 19</span><span>${e?.depth ? `depth ${e.depth}` : e ? '' : 'thinking'}</span></header>` + (e?.top || []).map((t) => `<p><b class="${whiteBetter(t) ? '' : 'b'}">${signed(t)}</b><span>${numberedLine(S.fens[ply()], t.line)}</span></p>`).join('');
   if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
@@ -584,7 +594,7 @@ function drawMoves() {
 }
 function draw() {
   if (!S) return;
-  document.body.dataset.screen = screen;
+  showScreen();
   drawBoard(); drawPromo(); drawSides(); drawClocks(); drawTitle();
   if (preview() || L || D) { $('over').hidden = true; if (L) drawLesson(); else if (D) drawDrill(); return; }
   drawChat(); drawCoach(); drawEngine(); drawReview(); drawMoves(); drawActs(); drawOver();
@@ -599,6 +609,7 @@ function redrawPieces() { if (drag) { endDrag(); sel = null; } shown.forEach((o)
 function setPref(name, value) {
   prefs[name] = value; keep(); applyPrefs();
   if (name === 'pieces') redrawPieces();
+  if (name === 'premove') premoves = [];
   if (name === 'chat' && S) { talk.typing = false; clearTimeout(talk.timer); talk.text = value ? speak(rival(), 'fill', talk) : ''; talk.mine = ''; }
   $('coach').dataset.key = ''; draw();
 }
@@ -614,7 +625,7 @@ function drawTitle() {
 function drawActs() {
   const small = phone.matches, last = ply() >= S.moves.length;
   const list = review === 'walk' ? [['walkKey', 'star', 'Next key move'], last ? ['walkEnd', 'check', 'Finish', true] : ['walkNext', 'next', 'Next', true]]
-    : review ? [S.summary && S.moves.some((m, i) => m.by === 'you' && FAULTY.includes(S.grades[i]?.cls)) ? ['fix', 'target', small ? 'My mistakes' : 'Practise mistakes'] : ['new', 'play', 'New game'], ['walk', 'next', 'Start review', true]]
+    : review ? [S.summary && S.moves.some((m, i) => m.by === 'you' && FAULTY.includes(S.grades[i]?.cls)) ? ['fix', 'target', innerWidth <= 1000 ? 'My mistakes' : 'Practise mistakes'] : ['new', 'play', 'New game'], ['walk', 'next', 'Start review', true]]
     : S.free ? [['back', 'undo', 'Take back'], ['more', 'search', 'New position']]
     : S.result ? [['new', 'play', 'New game'], S.guest ? ['more', 'analysis', 'All games'] : ['rematch', 'again', 'Rematch'], ['toReview', 'search', 'Review', true]]
     : [['resign', 'flag', small && 'Resign', false, 'Resign'], ['hint', 'bulb', small && 'Hint', false, 'Hint (H)'], ['back', 'undo', small && 'Undo', false, 'Take back']];
@@ -650,6 +661,12 @@ let gameList = [], checks = null; // checks: how far the check of past games in 
 const accuracyOf = (g) => (g.accuracy ? `, accuracy ${pct(g.accuracy[0])}` : g.guest ? ', not checked yet' : '');
 async function freshAccuracy() { for (const g of await loadGames()) { const e = document.querySelector(`[data-game="${g.id}"] .acc2`); if (e) e.textContent = accuracyOf(g); } }
 const MENU = ['openings', 'practice', 'games', 'stats', 'settings'];
+const places = {}; // on a phone all screens scroll the same page: each keeps its own place
+addEventListener('scroll', () => { places[document.body.dataset.screen] = scrollY; }, { passive: true });
+function showScreen() {
+  if (document.body.dataset.screen === screen) return;
+  document.body.dataset.screen = screen; if (phone.matches) scrollTo(0, ['settings', 'options'].includes(screen) ? 0 : places[screen] || 0);
+}
 function open(name) {
   if (name === screen && name !== 'bots') return;
   if (drag) endDrag();
@@ -709,7 +726,7 @@ const FILL = {
     drawTimes(top, toggle); toggle();
     const drop = el('<div class="drop"><button class="btn" aria-expanded="false"></button><div class="menu"></div></div>'), fen = el('<label class="opt fen"><input class="field" placeholder="Paste a position in FEN" aria-label="Position in FEN" spellcheck="false"></label>');
     const names = () => { const s = STARTS.find((x) => x.id === opt.start) || STARTS[0]; drop.firstChild.innerHTML = `${ICON.board}<span>${s.name}</span>${ICON.down}`; fen.hidden = opt.start !== 'fen'; let last = ''; drop.lastChild.innerHTML = STARTS.map((x) => `${x.group !== last ? `<h4>${last = x.group}</h4>` : ''}<button data-start="${x.id}">${x.name}${x.id === opt.start ? ICON.check : ''}</button>`).join(''); };
-    drop.firstChild.onclick = () => drop.firstChild.setAttribute('aria-expanded', drop.classList.toggle('open'));
+    drop.firstChild.onclick = () => { const on = drop.classList.toggle('open'); drop.firstChild.setAttribute('aria-expanded', on); if (on) drop.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
     drop.lastChild.onclick = (e) => { const id = e.target.closest('[data-start]')?.dataset.start; if (!id) return; opt.start = id; keep(); names(); drop.classList.remove('open'); draw(); };
     const field = fen.querySelector('input'); field.value = opt.fen; field.oninput = () => { opt.fen = field.value.trim(); keep(); draw(); };
     names();
@@ -726,7 +743,7 @@ const FILL = {
       tool('Done', () => { picking = false; picked.clear(); FILL.games(); });
     } else tool('Select', () => { picking = true; FILL.games(); });
     body.replaceChildren(head, ...list.map((g) => {
-      const b = playerOf(g), w = wonBy(g), date = g.guest ? (g.played ? day(g.played) : 'Imported') : when(g.id).replace(/,([^,]*)$/, '<em>,$1</em>'), row = el(`<div data-game="${g.id}" class="card game ${picked.has(g.id) ? 'picked' : ''}"><button class="open" ${picking ? `role="checkbox" aria-checked="${picked.has(g.id)}"` : ''}>${g.free ? `<span class="av board">${ICON.board}</span>` : portrait(b)}<span><strong>${b.name} <small>${b.rating || ''}</small></strong><small>${date}, ${movesOf(g.moves)}${g.clock ? `, ${timeName(g.clock)}` : ''}<em class="acc2">${accuracyOf(g)}</em><br>${g.opening || 'Own position'}</small></span><span class="tag ${w || ''}">${{ won: 'Won', lost: 'Lost', draw: 'Draw' }[w] || (g.guest || g.free ? 'Open' : 'Continue')}</span></button>${picking ? `<span class="tick">${ICON.check}</span>` : `<button class="bare bin" title="Delete this game" aria-label="Delete the game against ${b.name}">${ICON.trash}</button>`}</div>`);
+      const b = playerOf(g), w = wonBy(g), date = g.guest ? (g.played ? day(g.played) : 'Imported') : when(g.id).replace(/,([^,]*)$/, '<em>,$1</em>'), row = el(`<div data-game="${g.id}" class="card game ${picked.has(g.id) ? 'picked' : ''}"><button class="open" ${picking ? `role="checkbox" aria-checked="${picked.has(g.id)}"` : ''}>${g.free ? `<span class="av board">${ICON.board}</span>` : portrait(b)}<span><strong><b>${b.name}</b> <small>${b.rating || ''}</small></strong><small>${date}, ${movesOf(g.moves)}${g.clock ? `, ${timeName(g.clock)}` : ''}<em class="acc2">${accuracyOf(g)}</em><br>${g.opening || (g.own ? 'Own position' : 'No named opening')}</small></span><span class="tag ${w || ''}">${{ won: 'Won', lost: 'Lost', draw: 'Draw' }[w] || (g.guest || g.free ? 'Open' : 'Continue')}</span></button>${picking ? `<span class="tick">${ICON.check}</span>` : `<button class="bare bin" title="Delete this game" aria-label="Delete the game against ${b.name}">${ICON.trash}</button>`}</div>`);
       row.firstChild.onclick = () => { if (picking) { if (!picked.delete(g.id)) picked.add(g.id); return FILL.games(); } openGame(g.id, () => { if (g.result) { review = 'summary'; overFor = ''; } }); };
       if (!picking) row.lastChild.onclick = () => dropGames([g.id], row);
       return row;
@@ -742,7 +759,7 @@ const FILL = {
     if (!list.length) return body.replaceChildren(empty('stats', 'Finish a game to start your record.', 'Play a game', () => open('bots')));
     const acc = list.filter((g) => g.accuracy?.[0] != null).map((g) => g.accuracy[0]), best = BOTS.findLast((b) => list.some((g) => g.bot === b.id && wonBy(g) === 'won')), guests = list.filter((g) => g.guest);
     const share = [['won', '#81b64c', 'won'], ['draw', '#a5a29d', 'drawn'], ['lost', '#d0574a', 'lost']];
-    body.innerHTML = `<div class="nums"><div><b>${list.length}</b><span>${list.length === 1 ? 'game' : 'games'}</span></div><div><b>${acc.length ? pct(acc.reduce((a, b) => a + b, 0) / acc.length) : '–'}</b><span>average accuracy</span></div><div><b>${best ? best.rating : '–'}</b><span>${best ? `best win, ${best.name}` : 'no win yet'}</span></div></div>
+    body.innerHTML = `<div class="nums"><div><b>${list.length}</b><span>${list.length === 1 ? 'game' : 'games'}</span></div><div><b>${acc.length ? pct(acc.reduce((a, b) => a + b, 0) / acc.length) : '–'}</b><span>average accuracy</span></div><div><b>${best ? best.rating : '–'}</b><span>${best ? `best win, ${best.name}` : 'no bot beaten yet'}</span></div></div>
       <div class="share">${share.map(([k, c]) => (n(k) ? `<i style="flex:${n(k)};background:${c}"></i>` : '')).join('')}</div><div class="keys">${share.map(([k, c, w]) => `<span style="--c:${c}">${n(k)} ${w}</span>`).join('')}</div>`
       + [...BOTS, COACH].filter((b) => list.some((g) => g.bot === b.id)).reverse().map((b) => { const l = list.filter((g) => g.bot === b.id); return `<div class="card">${portrait(b)}<span><strong>${b.name} <small>${b.rating || ''}</small></strong><small>${l.length} ${l.length === 1 ? 'game' : 'games'}</small></span><span>${n('won', l)} won, ${n('draw', l)} drawn, ${n('lost', l)} lost</span></div>`; }).join('')
       + (guests.length ? `<div class="card">${portrait({ guest: true, name: 'Imported' })}<span><strong>Imported games</strong><small>${guests.length} ${guests.length === 1 ? 'game' : 'games'}</small></span><span>${n('won', guests)} won, ${n('draw', guests)} drawn, ${n('lost', guests)} lost</span></div>` : '');
@@ -756,11 +773,11 @@ const FILL = {
     $('settingsBody').replaceChildren(
       set('You', name, picks('icon', [...'pnbrqk'].map((t) => [t, cap(NAME[t]), `<svg viewBox="0 0 45 45"><rect width="45" height="45" fill="#8aa0ad"/>${pieceArt(t.toUpperCase(), prefs.pieces, 'width="45" height="45"')}</svg>`]))),
       set('Board', picks('theme', Object.entries(THEMES).map(([t, [name]]) => [t, name, t === 'workshop' ? wood : tile, `data-theme="${t}"`])), check('coords', 'Coordinates'), check('legal', 'Show legal moves')),
-      set('Pieces', picks('pieces', Object.entries(SETS).map(([k, v]) => [k, v.name, `<svg viewBox="0 0 90 45"><path fill="var(--light)" d="M0 0h45v45H0z"/><path fill="var(--dark)" d="M45 0h45v45H45z"/>${pieceArt('n', k, 'width="45" height="45"')}${pieceArt('N', k, 'x="45" width="45" height="45"')}</svg>`, `data-theme="${prefs.theme}" data-wide`])), speed, check('autoqueen', 'Always promote to a queen')),
+      set('Pieces', picks('pieces', Object.entries(SETS).map(([k, v]) => [k, v.name, `<svg viewBox="0 0 90 45"><path fill="var(--light)" d="M0 0h45v45H0z"/><path fill="var(--dark)" d="M45 0h45v45H45z"/>${pieceArt('n', k, 'width="45" height="45"')}${pieceArt('N', k, 'x="45" width="45" height="45"')}</svg>`, `data-theme="${prefs.theme}" data-wide`])), speed, check('premove', 'Enable premoves', touch.matches ? 'Move while the bot thinks. Tap an empty square to cancel' : 'Move while the bot thinks. Right-click to cancel'), check('autoqueen', 'Always promote to a queen')),
       set('During the game', check('chat', 'Bot chat'), check('grades', 'Move feedback', 'Rates and explains each move'), check('evalbar', 'Evaluation bar'), check('threats', 'Threat arrows', 'Red: what you would lose if you ignored it'), check('suggest', 'Suggestion arrows', 'Green: the three best moves'), check('engine', 'Engine lines')),
       set('Practise', check('playon', 'Play on after the right move', 'When the point of a move only shows later')),
       set('Sound', check('sound', 'Move sounds'), check('voice', 'Read feedback aloud')),
-      set('Good to know', el('<p class="lead">Drag with the right button to draw arrows, right-click to mark a square, and hold Shift, Ctrl or Alt for other colours. You can move while the bot thinks: the move waits in red, and a right-click cancels it. Arrow keys step through the game, F flips the board and H gives a hint. Bot ratings are estimates and are not the same as ratings on a website.</p>')));
+      set('Good to know', el(`<p class="lead">${touch.matches ? 'Drag a piece, or tap it and then a square. Tap a move below the board to look back at it, and Resume to play on. A premove waits in red until it is your turn. The menu at the top right flips the board.' : 'Drag with the right button to draw arrows, right-click to mark a square, and hold Shift, Ctrl or Alt for other colours. A premove waits in red until it is your turn. Arrow keys step through the game, F flips the board and H gives a hint.'} Bot ratings are estimates and are not the same as ratings on a website.</p>`)));
   },
 };
 // ---------- practice: the list ----------
@@ -970,7 +987,7 @@ boardEl.addEventListener('pointerdown', (e) => {
     sel = sq; show = null; draw();
     drag = { sq, was, el: shown.get(sq).el, x: e.clientX, y: e.clientY, moving: false, over: null };
     boardEl.setPointerCapture(e.pointerId);
-  } else { sel = null; draw(); }
+  } else { sel = null; if (e.pointerType !== 'touch' || !clearPremoves()) draw(); } // a finger has no right button: a tap beside the pieces cancels premoves
 });
 // Pressing the right button during a left drag arrives as a move with a new button.
 boardEl.addEventListener('pointermove', (e) => {
@@ -1005,7 +1022,9 @@ boardEl.addEventListener('click', (e) => {
   if (sel && sel !== sq && commit(sel, sq)) return;
   sel = sel !== sq && targets(sq).length ? sq : null; draw();
 });
-$('promo').onclick = (e) => { const t = e.target.closest('button')?.dataset.p, p = promoAsk; if (!t || !p) return; promoAsk = null; p.finish(p.a + p.b + t); };
+// The tap that puts the pawn on the last square also clicks what opens under the finger, so only a press that starts here counts.
+$('promo').onpointerdown = () => { if (promoAsk) promoAsk.pressed = true; };
+$('promo').onclick = (e) => { const t = e.target.closest('button')?.dataset.p, p = promoAsk; if (!t || !p || (e.detail && !p.pressed)) return; promoAsk = null; p.finish(p.a + p.b + t); };
 
 // ---------- controls ----------
 let hop = false, ride = 0, riding = false; // hop: a jump, not a move; ride: moves played by themselves on the way to a key move
@@ -1121,7 +1140,7 @@ function openLesson(id, mode, line = null, stage = 'learn') { // without a line:
   clearTimeout(lessonTimer); endDrill();
   if (!L && G?.clock && !G.result && G.moves.length > 1) toast('Your game clock keeps running during the lesson.');
   at = null; review = null; retry = null; premoves = []; sent = null; show = null; sel = null; promoAsk = null; arrows = []; marks = []; flipped = false; from = null;
-  screen = 'lesson'; document.body.dataset.screen = screen;
+  screen = 'lesson'; showScreen();
   if (line === null) { L = { id, mode, line: 0, i: 0, stage: 'intro' }; place2(keyMoves(lessonOf(id))); draw(); return; }
   const lines = course(id, mode).lines;
   L = { id, mode, line, i: 0, stage, hint: 0, slip: '', clean: true };
@@ -1208,7 +1227,7 @@ function drawLesson() {
       : [btn(all ? 'Go through it again' : d.seen.length ? 'Continue learning' : L.mode === 'learn' ? 'Start the lesson' : 'Start the defence', () => openLesson(o.id, L.mode, all ? 0 : first), all ? 'btn' : 'go')];
   // Once every line has been seen: play it for real, and see the other side of it.
   const goals = L.stage === 'intro' || (L.stage === 'end' && all) ? [btn(L.mode === 'learn' ? 'Play it against the coach' : 'Defend it against the coach', () => play(L.mode), all ? 'go' : 'btn', 'play'), ...(o.defend ? [L.mode === 'learn' ? btn('Learn to defend against it', () => openLesson(o.id, 'defend'), 'btn', 'shield') : btn('Back to playing it yourself', () => openLesson(o.id, 'learn'), 'btn', 'openings')] : [])] : [];
-  $('lessonBtns').replaceChildren(...btns, ...goals); $('lessonBtns').classList.toggle('stack', !running);
+  $('lessonBtns').replaceChildren(...btns, ...goals); $('lessonBtns').classList.toggle('stack', !running); $('lessonTalk').classList.toggle('free', !running);
   const ideas = w.ideas?.length ? [el('<h3>The ideas</h3>'), (() => { const u = document.createElement('ul'); u.append(...w.ideas.map((x) => { const li = document.createElement('li'); li.textContent = x; return li; })); return u; })()] : [];
   const lines = el('<div class="lines"></div>'); lines.append(...c.lines.map((l, i) => { const mem = d.mem.includes(i), seen = d.seen.includes(i), b = el(`<button class="${i === L.line && L.stage !== 'intro' ? 'on' : ''}"><i class="${mem ? 'mem' : seen ? 'seen' : ''}">${mem ? '★' : seen ? '✓' : i + 1}</i><span></span><small>${mem ? 'from memory' : seen ? 'seen' : ''}</small></button>`); b.querySelector('span').textContent = l.name; b.onclick = () => openLesson(o.id, L.mode, i, seen ? 'recall' : 'learn'); b.title = seen ? 'Play this line from memory' : 'Learn this line'; return b; }));
   const sheet = running || L.stage === 'end' ? [el('<h3>Moves so far</h3>'), (() => { const p = el('<p class="sheet"></p>'); p.textContent = numberedLine(START, S.moves.map((m) => m.san)) || 'None yet'; return p; })()] : [];
@@ -1277,7 +1296,7 @@ function drawAccounts() { // players looked up before
 function resetImport() { input.value = ''; $('pgnFile').value = ''; $('latest').replaceChildren(); readImport(); }
 function readImport(keepList) {
   const text = input.value; what = understand(text); found = []; me = null; say2(''); if (!keepList) $('latest').replaceChildren();
-  input.style.height = ''; if (/\n/.test(text) || text.length > 90) input.style.height = '112px';
+  input.style.height = ''; if (input.scrollHeight > input.clientHeight + 2) input.style.height = `${Math.min(112, input.scrollHeight + 2)}px`; // as tall as the text, up to five lines
   const who = $('importWho'), go2 = $('importGo'); who.replaceChildren(); go2.hidden = !text.trim(); go2.disabled = working; go2.textContent = 'Open';
   if (!text.trim()) return;
   if (!what && /^[1-8prnbqk]+(\/[1-8prnbqk]*){2,}/i.test(text.trim())) { go2.disabled = true; try { new Chess(text); } catch (e) { return say2(whyNotPosition(e), true); } }

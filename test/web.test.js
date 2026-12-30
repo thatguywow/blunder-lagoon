@@ -39,3 +39,8 @@ test('the browser files behave like real ones', () => {
   files.utimesSync(p, new Date(5), new Date(5)); assert.equal(files.statSync(p).mtimeMs, 5);
   files.rmSync(p); assert.equal(files.existsSync(p), false); assert.throws(() => files.readFileSync(p));
 });
+
+test('a tap leaves no hover look behind on a touch screen', () => {
+  const css = fs.readFileSync(at('public/style.css'), 'utf8').replace(/@media \(hover: hover\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
+  for (const [rule] of css.matchAll(/[^{}]*:hover[^{}]*\{/g)) assert.match(rule, /:focus-visible/, `${rule.trim()} belongs in @media (hover: hover)`);
+});
