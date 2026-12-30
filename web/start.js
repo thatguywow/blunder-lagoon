@@ -42,6 +42,14 @@ window.EventSource = class extends EventTarget {
 addEventListener('pagehide', () => worker.postMessage({ do: 'leave' }));
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
+// Installed on Android, Chrome can count the status bar in 100dvh after a reload, which pushes the bottom of the page
+// off the screen. A height in percent is right, so the page is measured with that.
+if (/Android/.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches) {
+  const probe = document.createElement('div'), measure = () => { if (probe.offsetHeight) document.documentElement.style.setProperty('--high', probe.offsetHeight + 'px'); };
+  probe.style.cssText = 'position: absolute; top: 0; width: 0; height: 100%; visibility: hidden; pointer-events: none'; document.body.append(probe);
+  measure(); new ResizeObserver(measure).observe(probe);
+}
+
 const { settings, saved } = await first;
 document.getElementById('saved').textContent = settings;
 await import('./board.js');
