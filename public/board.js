@@ -575,6 +575,8 @@ const movesOf = (n) => `${n} move${n === 1 ? '' : 's'}`;
 const moveNo = (i) => { const f = S.fens[i].split(' '); return f[5] + (f[1] === 'w' ? '.' : '...'); };
 const sideLabel = (e) => (Math.abs(e.chance - 50) < 4 && e.cp !== undefined ? 'level' : `${e.chance > 50 ? 'White' : 'Black'} ${e.won ? 'has mated' : e.mate !== undefined ? `mates in ${Math.abs(e.mate)}` : `better by ${evalLabel(e)}`}`);
 
+let movesTop = 0, touchedAt = null; // where the list was left, and the move at which the player last touched it
+$('moves').addEventListener('pointerdown', () => { touchedAt = drawnPly; });
 function drawMoves() {
   const f0 = S.fens[0].split(' '), startBlack = f0[1] === 'b'; let n = +f0[5];
   const cells = [...(startBlack ? [null] : []), ...S.moves.keys()];
@@ -586,13 +588,16 @@ function drawMoves() {
   let rows = ''; for (let i = 0; i < cells.length; i += 2) rows += `<tr><th>${n++}.</th>${cell(cells[i])}${cell(cells[i + 1])}</tr>`;
   if (S.result) rows += `<tr><th></th><td colspan="2" class="res">${S.result.score}</td></tr>`;
   const html = `<table>${rows}</table>`, box = $('moves');
-  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
-  if (drawnPly !== ply()) {
+  const changed = box.dataset.html !== html; if (changed) { box.dataset.html = html; box.innerHTML = html; }
+  // On a phone a rating that arrives later makes the strip wider, so it moves along again, unless the player is looking through it.
+  if (drawnPly !== ply() || (changed && phone.matches && touchedAt !== drawnPly)) {
     drawnPly = ply();
     if (phone.matches) { const b = box.querySelector('.now'); box.scrollTo({ left: b ? box.scrollLeft + b.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - b.offsetWidth) / 2 : 0, behavior: 'smooth' }); }
-    else if (live()) box.scrollTop = box.scrollHeight;
-    else { const b = box.querySelector('.now'); if (b) box.scrollTop += b.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2; }
+    else if (!live()) { const b = box.querySelector('.now'); if (b) box.scrollTop += b.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2; }
+    else movesTop = box.scrollTop;
   }
+  // The coach's words above take room from the list: the newest move stays in sight, unless the player scrolled away from it.
+  if (live() && !phone.matches && (box.scrollTop === movesTop || box.scrollTop + box.clientHeight >= box.scrollHeight - 1)) { box.scrollTop = box.scrollHeight; movesTop = box.scrollTop; }
   $('first').disabled = $('prev').disabled = ply() === 0; $('next').disabled = $('end').disabled = live();
 }
 function draw() {
