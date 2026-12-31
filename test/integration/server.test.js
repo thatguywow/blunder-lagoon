@@ -5,15 +5,23 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { Chess, uci } from '../chess.js';
-import { bookMoves } from '../lessons.js';
+import { findStockfish } from '../../stockfish.js';
+import { Chess, uci } from '../../chess.js';
+import { bookMoves } from '../../lessons.js';
 
 const PORT = 8971, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-')), env = { ...process.env, PORT, CHESS_DATA: dir, GRADE_MS: 120, PACE_MS: 60 };
-const root = path.join(import.meta.dirname, '..');
+const root = path.join(import.meta.dirname, '../..');
 let srv;
-const start = () => new Promise((ok) => { srv = spawn('node', ['server.js'], { cwd: root, env }); srv.stdout.once('data', ok); srv.stderr.pipe(process.stderr); });
-const stop = () => new Promise((ok) => { srv.once('exit', ok); srv.kill(); });
-before(start);
+// Waits for the server, but never for long: it fails at once when the server stops, with what it said.
+const run = (args, more = {}, most = 15000) => new Promise((ok, fail) => {
+  const p = spawn(process.execPath, ['server.js', ...args], { cwd: root, env: { ...env, ...more } }); let said = '';
+  const late = setTimeout(() => { p.kill(); fail(new Error(`The server did not start in ${most / 1000} seconds. ${said}`)); }, most), done = (then, x) => { clearTimeout(late); then(x); };
+  p.stdout.on('data', (d) => { said += d; if (said.includes('http://')) done(ok, p); }); p.stderr.on('data', (d) => { said += d; process.stderr.write(d); });
+  p.on('error', (e) => done(fail, e)); p.on('exit', (code) => done(fail, Object.assign(new Error(`The server stopped right away (code ${code}). ${said.trim()}`), { code, said })));
+});
+const start = async () => { srv = await run([]); };
+const stop = () => new Promise((ok) => { if (!srv || srv.exitCode !== null) return ok(); srv.once('exit', ok); srv.kill(); });
+before(() => { findStockfish(); return start(); }); // a missing Stockfish is reported before anything is started
 after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 const post = async (name, data = {}, headers = {}) => {
@@ -230,4 +238,19 @@ test('games can be deleted and brought back', async () => {
   assert.deepEqual(await list(), all.filter((id) => !gone.includes(id)));
   await post('player/undelete', { ids: gone }); assert.deepEqual(await list(), all);
   await post('player/delete', { ids: ['../settings', '..\\current'] }); assert.deepEqual(await list(), all); // only ids of games
+});
+
+test('a bot remembers finished games, and forgets deleted ones', async () => {
+  await post('player/new', { you: 'w', bot: 'lars' }); assert.equal((await until((v) => v.bot === 'lars')).past, null);
+  await post('player/move', { move: 'e2e4' }); await until((v) => v.moves.length === 2); await post('player/resign'); const first = await until((v) => v.result);
+  await post('player/new', { you: 'w', bot: 'lars' }); const { past } = await until((v) => v.id !== first.id);
+  assert.deepEqual([past.games, past.lost, past.won, past.run, past.last.end, past.fresh], [1, 1, 0, -1, 'bot', true]);
+  const list = await post('player/games'); assert.equal(list.past.lars.lost, 1); assert.equal(list.past.isolde, undefined); assert.ok(list.games.some((g) => g.id === first.id && g.result.score === '0-1'));
+  await post('player/delete', { ids: [first.id] }); assert.equal((await post('player/games')).past.lars, undefined); assert.equal((await view()).past, null);
+  await post('player/undelete', { ids: [first.id] }); assert.equal((await post('player/games')).past.lars.lost, 1); assert.equal((await view()).past.lost, 1);
+});
+
+test('without Stockfish the server says what is missing and stops at once', async () => {
+  const missing = path.join(dir, 'nothing', 'stockfish');
+  for (const args of [[], ['--check']]) { const t = Date.now(), e = await run(args, { STOCKFISH: missing, PORT: PORT + 1 }).then(() => null, (x) => x); assert.ok(e, 'it must not start'); assert.equal(e.code, 1); assert.match(e.said, /Stockfish is missing/); assert.doesNotMatch(e.said, /\n\s+at /); assert.ok(Date.now() - t < 8000); }
 });

@@ -1,8 +1,8 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Chess, START } from '../chess.js';
-import { Stockfish, chooseMove } from '../stockfish.js';
-import { BOTS, FROM_LEVEL, GROUPS, bot } from '../bots.js';
+import { Chess, START } from '../../chess.js';
+import { Stockfish, chooseMove } from '../../stockfish.js';
+import { BOTS, FROM_LEVEL, GROUPS, bot } from '../../bots.js';
 
 const sf = new Stockfish();
 after(() => sf.close());

@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
+    "test:integration": "node --test \"test/integration/*.test.js\"",
+    "test:web": "node --test \"test/web/*.test.js\"",
+    "test:all": "node --test \"test/**/*.test.js\"",
     "build": "node tools/build-web.js"
   }
 }
