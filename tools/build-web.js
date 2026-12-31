@@ -17,7 +17,7 @@ for (const f of page) { if (fs.existsSync(path.join(OUT, f))) throw new Error(`T
 for (const f of ['worker.js', 'start.js', 'manifest.json']) write(f, read(`web/${f}`));
 write('style.css', read('public/style.css') + read('web/web.css'));
 // The page's modules are named up front, so the browser fetches them together instead of one after another.
-const modules = [...page, 'bots.js', 'chess.js', 'commentary.js', 'lessons.js', 'lessons-black.js', 'lessons-find.js', 'lessons-more.js', 'lessons-rare.js', 'lessons-white.js', 'lessons-words.js', 'opening-lines.js', 'pgn.js', 'reasons.js', 'sight.js', 'sites.js'].filter((f) => f.endsWith('.js')).map((f) => `<link rel="modulepreload" href="${f}">\n`).join('');
+const modules = [...page, 'bots.js', 'chess.js', 'commentary.js', 'lessons.js', 'lessons-black.js', 'lessons-find.js', 'lessons-more.js', 'lessons-rare.js', 'lessons-white.js', 'lessons-words.js', 'opening-lines.js', 'opening-weak.js', 'pgn.js', 'reasons.js', 'sight.js', 'sites.js'].filter((f) => f.endsWith('.js')).map((f) => `<link rel="modulepreload" href="${f}">\n`).join('');
 write('index.html', swap(swap(read('public/index.html'), 'src="board.js"', 'src="start.js"'), '</head>', `${modules}<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Blunder Lagoon">

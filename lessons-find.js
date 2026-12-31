@@ -2,6 +2,7 @@
 // lesson by its own name and by its lines, and any named variation by its name.
 import { LESSONS, course } from './lessons.js';
 import { LINES } from './opening-lines.js';
+import { WEAK } from './opening-weak.js';
 
 const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘']/g, '').replace(/defense/g, 'defence').replace(/center/g, 'centre').replace(/[-:,.]+/g, ' ').replace(/\s+/g, ' ').trim();
 let all = null; // for each lesson its variations as { name, label, moves }, in the order of the alphabet
@@ -17,6 +18,15 @@ export function variations(id) {
     }
   }
   return all.get(id) || [];
+}
+// What a variation is called in the saved progress. Hundreds of whole names would be a lot to send each time.
+export function shortCode(name) { let h = 5381; for (const c of name) h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
+let weak = null;
+// What to know before playing a variation: { move: which of the student's moves is weak, or null, worse: whether the student
+// stands clearly worse at its end }, or null when nothing speaks against it.
+export function warning(id, name) {
+  weak ??= new Map(WEAK.trim().split(/\s+/).filter(Boolean).map((t) => { const [, code, move, worse] = /^(\w+)(?::(\d+))?(!?)$/.exec(t); return [code, { move: move ? Number(move) : null, worse: !!worse }]; }));
+  return weak.get(shortCode(`${id} ${name}`)) || null;
 }
 let index = null; // for each lesson the plain names of itself and its lines, and its variations with theirs
 // Returns a question for each lesson: '' when the lesson itself was found, the variations that were found, or null.

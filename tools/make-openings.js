@@ -9,7 +9,7 @@ import { Chess } from '../chess.js';
 import { LESSONS } from '../lessons.js';
 import { LINES } from '../opening-lines.js';
 
-const bare = (s) => s.replace(/[+#]/g, ''), british = (s) => s.normalize('NFC').replace(/Defense/g, 'Defence').replace(/\bCenter\b/g, 'Centre').replace(/[’‘]/g, "'");
+const bare = (s) => s.replace(/[+#]/g, ''), british = (s) => s.normalize('NFC').replace(/Defense/g, 'Defence').replace(/\bCenter\b/g, 'Centre').replace(/[’‘]/g, "'").replace(/(?<=[ ,])\.\. (?=[a-hNBRQKO])/g, '...');
 const table = [...'abcde'].flatMap((f) => fs.readFileSync(path.join(process.argv[2], `${f}.tsv`), 'utf8').trim().split('\n').slice(1)).map((l) => { const [, name, pgn] = l.trim().split('\t'); return { name: british(name), moves: bare(pgn.replace(/\d+\.+\s*/g, '').trim()) }; });
 const known = new Map(LINES.filter((l) => !l.also).map((l) => [l.name, l.id])), own = new Map(), at = (g) => g.fen().split(' ').slice(0, 4).join(' ');
 for (const o of LESSONS) if (o.key) { const g = new Chess(); for (const m of o.key.split(' ')) g.make(g.parse(m)); own.set(at(g), o.id); }
