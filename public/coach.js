@@ -2,7 +2,7 @@
 import { COACH } from './bots.js';
 import { portrait } from './faces.js';
 import { ICON } from './icons.js';
-import { $, ARROW, BAD, CLASS, cap, icon, pct, weak } from './basics.js';
+import { $, ARROW, BAD, cap, icon, pct, verdict, weak } from './basics.js';
 import { prefs } from './settings.js';
 import { S, live, phone, ply, preview, retry, review, rival, set, show, spoken, touch, turnAt } from './state.js';
 import { go, riding, takeBack } from './controls.js';
@@ -31,7 +31,7 @@ function coachWords() {
     : S.turn === S.you ? { head: 'Your move', text: [`Drag a piece, or ${touch.matches ? 'tap' : 'click'} it and then a square.`] } : { head: `${rival().name} starts`, text: [] };
   if (!prefs.grades && !review) return { head: !live() ? m.san : S.turn === S.you ? 'Your move' : `${rival().name} is thinking`, text: show?.text ? [show.text] : [] };
   if (!g) return { head: `Checking ${m.san}`, text: [] };
-  const out = { cls: g.cls, e: S.evals[i + 1], head: `${m.san} ${CLASS[g.cls][0]}`, text: [g.text], buttons: [] };
+  const out = { cls: g.cls, e: S.evals[i + 1], head: `${m.san} ${verdict(g, m)}`, text: [g.text], buttons: [] };
   if (live() && !review) { // while playing: do not give the better move away, and add a word on the reply
     const j = S.moves.length - 1, r = S.moves[j], rg = S.grades[j];
     if (r.by === 'rival' && j > i) out.text.push(!rg ? `${rival().name} played ${r.san}.` : weak(rg) && rg.cls !== 'inaccuracy' ? `${rival().name} played ${r.san}, and that is a ${rg.cls}. ${rg.clue || ''} Can you find the best answer?`.replace('  ', ' ') : `${rg.text.startsWith(rival().name) ? `Then came ${r.san}` : `${rival().name} played ${r.san}`}. ${rg.text}`);
@@ -51,7 +51,7 @@ function startWords() { // before the first move
 function boardWords() { // on an analysis board
   const m = S.moves[ply() - 1], g = m && S.grades[ply() - 1], e = S.evals[ply()], side = turnAt() === 'w' ? 'White' : 'Black';
   const where = !e ? 'Looking at the position.' : !e.top.length ? (e.won ? `Checkmate. ${e.won === 'w' ? 'White' : 'Black'} has won.` : 'The game is drawn here.') : `${{ level: 'The position is level' }[sideLabel(e)] || sideLabel(e).replace(' better', ' is better')}. The best move is ${e.top[0].line[0]}.`;
-  return g ? { cls: g.cls, e, head: `${m.san} ${CLASS[g.cls][0]}`, text: e?.won ? [where] : [g.text, g.tip, where] } : { e, head: e && !e.top.length ? 'The end' : `${side} to move`, text: [where, ...(S.moves.length ? [] : ['Move the pieces of both sides to try ideas.'])] };
+  return g ? { cls: g.cls, e, head: `${m.san} ${verdict(g, m)}`, text: e?.won ? [where] : [g.text, g.tip, where] } : { e, head: e && !e.top.length ? 'The end' : `${side} to move`, text: [where, ...(S.moves.length ? [] : ['Move the pieces of both sides to try ideas.'])] };
 }
 function drawBusy(on) { // how far the check of a whole game has come
   const box = $('busy'); box.hidden = !on; if (!on) return;

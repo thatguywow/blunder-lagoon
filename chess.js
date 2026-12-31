@@ -49,7 +49,7 @@ export class Chess {
     this.stack = [];
     const ranks = rows.split('/');
     if (ranks.length !== 8) throw new Error('Bad FEN: need 8 ranks');
-    const kingCount = [0, 0];
+    const count = new Uint8Array(16); // of each kind of piece
     ranks.forEach((row, i) => {
       let f = 0;
       for (const ch of row) {
@@ -60,11 +60,19 @@ export class Chess {
         if (t === P && (i === 0 || i === 7)) throw new Error('Bad FEN: pawn on last rank');
         const s = (7 - i) * 16 + f++;
         this.put(t + 8 * c, s);
-        if (t === K) { this.kings[c] = s; kingCount[c]++; }
+        count[t + 8 * c]++;
+        if (t === K) this.kings[c] = s;
+        if (t === B && (s >> 4) + s & 1) count[8 * c]++; // on light squares
       }
       if (f !== 8) throw new Error('Bad FEN: ' + row);
     });
-    if (kingCount[0] !== 1 || kingCount[1] !== 1) throw new Error('Bad FEN: each side needs one king');
+    if (count[K] !== 1 || count[K + 8] !== 1) throw new Error('Bad FEN: each side needs one king');
+    // More pieces than at the start can only be promoted pawns. Stockfish stops when it is given such a position.
+    for (const c of [0, 8]) {
+      const more = (n, first) => Math.max(0, n - first), light = count[c], extra = more(count[Q + c], 1) + more(count[R + c], 2) + more(count[N + c], 2) + more(light, 1) + more(count[B + c] - light, 1);
+      if (count[P + c] > 8) throw new Error('Bad FEN: more than 8 pawns');
+      if (extra > 8 - count[P + c]) throw new Error('Bad FEN: more pieces than pawns could become');
+    }
     this.turn = turn === 'b' ? 1 : 0;
     this.castle = 0;
     const b = this.board;
@@ -75,8 +83,9 @@ export class Chess {
       const s = sqIndex(ep), d = this.turn ? 16 : -16;
       if (!b[s] && b[s + d] === P + 8 * (this.turn ^ 1) && this.epUseful(s, this.turn)) this.ep = s;
     }
-    this.half = Number(half) || 0;
-    this.full = Number(full) || 1;
+    // The counters matter little, so odd ones are put right instead of refusing the position.
+    this.half = Math.min(999, Math.max(0, Math.floor(half) || 0));
+    this.full = Math.min(9999, Math.max(1, Math.floor(full) || 1));
     this.lo ^= CL[this.castle]; this.hi ^= CH[this.castle];
     if (this.ep >= 0) { this.lo ^= EL[this.ep]; this.hi ^= EH[this.ep]; }
     if (this.turn) { this.lo ^= SL; this.hi ^= SH; }
@@ -312,5 +321,7 @@ export class Chess {
 // What is wrong with a position the player typed, in plain words. e: the error from reading it.
 export const whyNotPosition = (e) => (/one king/.test(e.message) ? 'Each side needs exactly one king.'
   : /last rank/.test(e.message) ? 'A pawn cannot stand on the first or last rank.'
+  : /more than 8 pawns/.test(e.message) ? 'A side can have at most eight pawns.'
+  : /pawns could become/.test(e.message) ? 'One side has too many pieces. Extra ones can only come from pawns that were promoted.'
   : /capture the king/.test(e.message) ? 'The side that is not to move is in check, so this position cannot happen.'
   : 'That is not a full position. It needs eight ranks of eight squares.');

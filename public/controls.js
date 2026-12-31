@@ -3,7 +3,7 @@ import { START } from './chess.js';
 import { ICON } from './icons.js';
 import { $, ARROW, NAME, el, rest } from './basics.js';
 import { opt, prefs } from './settings.js';
-import { D, G, L, MENU, S, flipped, from, grid, hintStep, phone, ply, reached, review, rival, running, screen, set } from './state.js';
+import { D, G, L, MENU, S, aside, flipped, from, grid, hintStep, phone, ply, reached, review, rival, running, screen, set } from './state.js';
 import { moveSound } from './sound.js';
 import { clearPremoves, send } from './actions.js';
 import { numberedLine } from './coach.js';
@@ -16,7 +16,7 @@ import { draw, open, setPref } from './screens.js';
 
 export let ride = 0, riding = false; // hop: a jump, not a move; ride: moves played by themselves on the way to a key move
 export function go(n) {
-  const was = ply(), had = reached(); ride++; riding = false; set({ at: n >= S.fens.length - 1 ? null : Math.max(0, n) });
+  const was = ply(), had = reached() - aside(); ride++; riding = false; set({ at: n >= S.fens.length - 1 ? null : Math.max(0, n) });
   set({ sel: null, show: null, promoAsk: null, retry: null, arrows: [], marks: [] });
   if (review === 'summary') set({ review: 'walk' });
   if (n < S.fens.length - 1) set({ overFor: '' });
@@ -33,10 +33,12 @@ async function rideTo(n) {
   if (mine === ride) go(n);
   if (!riding) delete $('main').dataset.riding;
 }
+// One move on. After looking at a better move or trying one, first back to the move played, where that was started.
+const forward = () => go(aside() ? reached() : reached() + 1);
 export const takeBack = () => { set({ at: null, review: null, retry: null, premoves: [], sent: null, show: null }); send('takeback'); };
 keepPresses();
 $('moves').onclick = (e) => { const p = e.target.closest('button')?.dataset.ply; if (p) go(+p); };
-$('first').onclick = () => go(0); $('prev').onclick = () => go(reached() - 1); $('next').onclick = () => go(reached() + 1); $('end').onclick = () => go(1e9);
+$('first').onclick = () => go(0); $('prev').onclick = () => go(reached() - 1); $('next').onclick = forward; $('end').onclick = () => go(1e9);
 $('flip').onclick = () => { set({ flipped: !flipped }); draw(); };
 function hint() {
   const b = S.best; if (!b) return;
@@ -52,7 +54,7 @@ export async function startGame(who, colour, more) {
 }
 export const ACTS = {
   resign: () => $('resignDlg').showModal(), back: () => takeBack(), hint,
-  walk: () => startWalk(), walkNext: () => go(reached() + 1), walkKey: () => { const k = nextKey(); if (k !== undefined) rideTo(k + 1); }, walkEnd: () => toSummary(), fix: () => drillGame(),
+  walk: () => startWalk(), walkNext: forward, walkBack: forward, walkKey: () => { const k = nextKey(); if (k !== undefined) rideTo(k + 1); }, walkEnd: () => toSummary(), fix: () => drillGame(),
   new: () => open('bots'), toReview: () => { set({ overFor: '', review: 'summary' }); draw(); },
   more: () => { if (review) endReview(); open('games'); },
   rematch: () => startGame(S.bot, S.you === 'w' ? 'b' : 'w', { time: S.clock && { base: S.clock.base, inc: S.clock.inc }, lesson: S.lesson }),
@@ -66,7 +68,7 @@ addEventListener('keydown', (e) => {
   if (!S || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape' && MENU.includes(screen) && from) return open(from);
   if (screen !== 'game') return;
-  const k = { ArrowLeft: () => go(reached() - 1), ArrowRight: () => go(reached() + 1), ' ': () => (review === 'walk' && reached() < S.moves.length ? go(reached() + 1) : null), ArrowUp: () => go(0), ArrowDown: () => go(1e9),
+  const k = { ArrowLeft: () => go(reached() - 1), ArrowRight: forward, ' ': () => (review === 'walk' && (aside() || reached() < S.moves.length) ? forward() : null), ArrowUp: () => go(0), ArrowDown: () => go(1e9),
     Escape: () => { set({ promoAsk: null, sel: null, show: null }); if (!clearPremoves()) draw(); }, f: () => $('flip').click(), h: () => $('hint')?.disabled === false && hint() }[e.key];
   if (e.key === ' ' && e.target.closest('button')) return;
   if (k && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); k(); }

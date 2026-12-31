@@ -116,6 +116,36 @@ test('a game can start from an opening or an endgame', async () => {
   const e = await view(); assert.equal(e.opening, ''); assert.match(e.fens[0], /^4k3\/8/);
   assert.equal((await post('player/new', { fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1' })).code, 400); // stalemate already
 });
+test('a position that cannot happen is refused, and the app goes on', async () => {
+  const bad = ['4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1', 'rnbqkbnr/pppppppp/8/8/8/N7/PPPPPPPP/RNBQKBNR w KQkq - 0 1', '4k3/8/8/8/QQQQ4/8/PPPPPPPP/6K1 w - - 0 1'], id = (await view()).id;
+  for (const fen of bad) for (const [action, data] of [['player/board', { fen }], ['player/new', { bot: 'pip', you: 'w', fen }]]) { const r = await post(action, data); assert.equal(r.code, 400, fen); assert.match(r.error, /eight pawns|too many pieces/); }
+  const pgn = await post('player/import', { me: 'w', pgn: `[White "A"]\n[Black "B"]\n[Result "1-0"]\n[SetUp "1"]\n[FEN "${bad[0]}"]\n\n1. b4 Kd7 1-0` }); assert.equal(pgn.code, 400); assert.match(pgn.error, /position is not valid/);
+  assert.equal((await view()).id, id); // the game on the board is still there
+  assert.equal((await post('player/board', { fen: '4k3/8/8/8/8/8/4P3/4K3 w - - -5 -3' })).code, 200); // odd counters do not matter
+  assert.equal((await until((v) => v.free && v.evals[0])).fens[0], '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1');
+});
+test('a save file that another program holds for a moment does not stop the app, and is written afterwards', async () => {
+  await post('player/new', { you: 'w', bot: 'pip' }); const file = path.join(dir, 'current.json'), held = fs.openSync(file); // on Windows it cannot be replaced now
+  try { for (const move of ['e2e4', 'd2d4']) { const n = (await view()).moves.length; assert.equal((await post('player/move', { move })).code, 200); await until((v) => v.moves.length === n + 2 && v.evals.every(Boolean) && v.grades.every(Boolean)); } } finally { fs.closeSync(held); }
+  await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).game.moves.length === 4);
+});
+test('games that cannot be read do not stop the app', async () => {
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-')), nine = '4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1', port = PORT + 1, ask = async (name, data = {}) => (await fetch(`http://127.0.0.1:${port}/api/player/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }));
+  const game = { id: '2026-01-02-03-04-05-678', you: 'w', bot: 'pip', startFen: nine, moves: [{ uci: 'b2b4', san: 'b4', by: 'you' }], evals: [], resigned: false, flag: null, clock: null };
+  try {
+    fs.mkdirSync(path.join(other, 'archive')); fs.writeFileSync(path.join(other, 'archive', `${game.id}.json`), JSON.stringify({ ...game, result: { score: '1-0', reason: 'time' } }));
+    for (const text of [JSON.stringify({ pos: 4, game }), '{"pos": 4, "ga', JSON.stringify({ pos: 4, game: { ...game, startFen: undefined, moves: [{ uci: 'e2e5', san: 'e5', by: 'you' }] } })]) {
+      fs.writeFileSync(path.join(other, 'current.json'), text);
+      const p = await run([], { PORT: port, CHESS_DATA: other });
+      try {
+        assert.equal(fs.readFileSync(path.join(other, 'current-unreadable.json'), 'utf8'), text); // nothing is thrown away
+        assert.equal((await (await ask('games')).json()).games.length, 1); assert.equal((await ask('practice')).status, 200);
+        const open = await ask('open', { id: game.id }); assert.equal(open.status, 400); assert.match((await open.json()).error, /cannot happen/);
+        assert.equal((await ask('new', { bot: 'pip', you: 'w' })).status, 200); assert.equal(JSON.parse(fs.readFileSync(path.join(other, 'current.json'), 'utf8')).game.bot, 'pip');
+      } finally { await new Promise((ok) => { p.once('exit', ok); p.kill(); }); }
+    }
+  } finally { fs.rmSync(other, { recursive: true, force: true }); }
+});
 test('a practice game after a lesson: the coach plays the lesson lines, then its own moves', async () => {
   assert.equal((await post('player/new', { lesson: { id: 'nothing', mode: 'learn' } })).code, 400);
   await post('player/new', { lesson: { id: 'italian', mode: 'learn' } });

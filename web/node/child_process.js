@@ -11,7 +11,7 @@ export function spawn() {
   const stdout = { setEncoding: () => stdout, on: (name, f) => { add(name, f); return stdout; } };
   return {
     stdout, on: add,
-    stdin: { write(text) { for (const l of text.split('\n')) if (l && !l.startsWith('setoption name Threads')) postMessage({ engine: id, line: l.replace(/^(setoption name Hash value) (\d+)/, (_, a, n) => `${a} ${Math.min(n, MEMORY)}`) }); } },
-    kill() { postMessage({ engine: id, stop: true }); engines.delete(id); fire('exit', null); },
+    stdin: { on() {}, write(text) { for (const l of text.split('\n')) if (l && !l.startsWith('setoption name Threads')) postMessage({ engine: id, line: l.replace(/^(setoption name Hash value) (\d+)/, (_, a, n) => `${a} ${Math.min(n, MEMORY)}`) }); } },
+    kill() { postMessage({ engine: id, stop: true }); engines.delete(id); fire('close', null); },
   };
 }

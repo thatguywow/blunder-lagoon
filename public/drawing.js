@@ -1,6 +1,6 @@
 // Draws the board, the pieces, the arrows, both players and their clocks.
 import { portrait } from './faces.js';
-import { $, ARROW, CLASS, NAME, VALUE, piecesEl } from './basics.js';
+import { $, ARROW, CLASS, NAME, VALUE, piecesEl, triedAs } from './basics.js';
 import { SIGN } from './icons.js';
 import { opt, pieceArt, prefs } from './settings.js';
 import { D, FILES, L, S, arrows, clockAt, drag, flipped, grid, hop, hurried, isBlack, live, marks, mine, myTurn, ply, premoves, preview, promoAsk, rdrag, retry, review, rival, sel, sent, set, show, shown, shownGrid, targets, xy } from './state.js';
@@ -59,9 +59,9 @@ export function drawBoard() {
   if (turned) { void piecesEl.offsetWidth; piecesEl.classList.remove('still'); }
   if (drag?.moving) { hold(); carry({ clientX: drag.x2, clientY: drag.y2 }); }
 
-  // Grade badge: on the viewed move, or on your latest move while the game is live.
-  const i = graded(), gr = !retry && !preview() && !show?.best && (prefs.grades || review || S.free || D) && !(sent && live()) && !premoves.length && S.grades[i], to = gr && S.moves[i].uci.slice(2, 4), badge = $('badge');
-  badge.hidden = !gr || !g.has(to) || (live() && !S.free && !mine(g.get(to)));
+  // Grade badge: on the viewed move, on your latest move while the game is live, or on the one just tried instead.
+  const i = graded(), gr = retry ? retry.note && { cls: triedAs(retry.note) } : !preview() && !show?.best && (prefs.grades || review || S.free || D) && !(sent && live()) && !premoves.length && S.grades[i], to = gr && (retry?.move || S.moves[i].uci).slice(2, 4), badge = $('badge');
+  badge.hidden = !gr || !g.has(to) || (!retry && live() && !S.free && !mine(g.get(to)));
   if (!badge.hidden) { const [x, y] = xy(to); badge.style.left = (x + 1) * 12.5 + '%'; badge.style.top = y * 12.5 + '%'; badge.style.background = CLASS[gr.cls][1]; badge.style.color = CLASS[gr.cls][3]; badge.innerHTML = SIGN[gr.cls]; }
   drawArrows();
 }

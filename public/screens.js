@@ -7,7 +7,7 @@ import { ICON } from './icons.js';
 import { lesson as lessonOf } from './lessons.js';
 import { $, BAD, CLASS, FAULTY, boardEl, icon, pct } from './basics.js';
 import { keep, prefs } from './settings.js';
-import { D, L, MENU, S, drag, drawnPly, from, live, myTurn, overFor, phone, ply, preview, reached, review, rival, screen, set, shown, waiting } from './state.js';
+import { D, L, MENU, S, aside, drag, drawnPly, from, live, myTurn, overFor, phone, ply, preview, reached, review, rival, screen, set, shown, waiting } from './state.js';
 import { drawCoach, drawEngine, reasonText } from './coach.js';
 import { ACTS, riding } from './controls.js';
 import { drawBoard, drawClocks, drawPromo, drawSides, myFace } from './drawing.js';
@@ -77,7 +77,7 @@ function drawTitle() {
 // The big buttons under the moves depend on what can be done now.
 function drawActs() {
   const small = phone.matches, last = reached() >= S.moves.length;
-  const list = review === 'walk' ? [['walkKey', 'star', 'Next key move'], last ? ['walkEnd', 'check', 'Finish', true] : ['walkNext', 'next', 'Next', true]]
+  const list = review === 'walk' ? [['walkKey', 'star', 'Next key move'], aside() ? ['walkBack', 'next', 'Resume', true] : last ? ['walkEnd', 'check', 'Finish', true] : ['walkNext', 'next', 'Next', true]]
     : review ? [S.summary && S.moves.some((m, i) => m.by === 'you' && FAULTY.includes(S.grades[i]?.cls)) ? ['fix', 'target', innerWidth <= 1000 ? 'My mistakes' : 'Practise mistakes'] : ['new', 'play', 'New game'], ['walk', 'next', leftAt() ? 'Continue' : 'Start review', true]]
     : S.free ? [['back', 'undo', 'Take back'], ['more', 'search', 'New position']]
     : S.result ? [['new', 'play', 'New game'], S.guest ? ['more', 'analysis', 'All games'] : ['rematch', 'again', 'Rematch'], ['toReview', 'search', 'Review', true]]

@@ -23,6 +23,11 @@ test('a move tried in practice is judged and explained', () => {
   const good = tryOut({ fen, prev, move: 'h5e5', you: 'w', a, b: { fen: then('h5e5'), ...e(80, 'f8e7') } }); assert.deepEqual([good.ok, good.best, good.reply], [true, true, null]);
   assert.ok(tryOut({ fen: START, prev: null, move: 'e2e4', you: 'w', a: { fen: START, ...e(30, 'd2d4') }, b: { fen: then('e2e4', START), ...e(25, 'e7e5') } }).ok);
 });
+test('a move as good as the best one is told as that', () => {
+  const mid = after('a3 h6 a4 h5'), h = new Chess(mid); h.make(h.parse('d4')); const b = { fen: h.fen(), ...e(28, 'e7e5') }, c = { fen: mid, ...e(30, 'e2e4') }; c.lines[0].line = ['e4'];
+  const s = tryOut({ fen: mid, prev: null, move: 'd2d4', you: 'w', a: c, b }); assert.deepEqual([s.san, s.cls, s.best, s.equal], ['d4', 'best', true, 'e4']);
+  const t = tryOut({ fen: mid, prev: null, move: 'd2d4', you: 'w', a: c, b: { ...b, cp: 10 } }); assert.deepEqual([t.cls, t.best, t.equal], ['excellent', false, '']);
+});
 test('a line goes on only when a single move would count as right and it is not just taking back', () => {
   const fen = after('e4 d5'), far = (u) => ({ cp: 300, lines: [{ uci: u, line: [u], cp: 300 }, { uci: 'a2a3', line: ['a3'], cp: 0 }] });
   assert.equal(playOn(fen, far('b1c3'), 'd7d5'), true); assert.equal(playOn(fen, far('e4d5'), 'd7d5'), false);

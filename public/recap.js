@@ -1,6 +1,6 @@
 // The game review: walking through a game, trying again, the table and the graph.
 import { portrait } from './faces.js';
-import { $, CLASS, FAULTY, cap, icon, pct, weak } from './basics.js';
+import { $, CLASS, FAULTY, cap, icon, pct, praise, triedAs, weak } from './basics.js';
 import { prefs } from './settings.js';
 import { S, ply, reached, retry, review, rival, screen, set, show } from './state.js';
 import { sound } from './sound.js';
@@ -40,7 +40,7 @@ export function retryWords() {
   const leave = (words, main) => [words, () => go(i + 1), main]; // to the move this is about, where Retry was pressed
   if (!move) return { head: 'Find a better move', text: [show?.text || `You played ${S.moves[i].san} here. ${g?.text || ''}`], buttons: [['Show best', () => { set({ retry: null }); showBest(i); }], leave('Stop')] };
   if (!note) return { head: 'Checking your move', text: [] };
-  if (note.ok) return { cls: note.best ? 'best' : note.cls, head: note.best ? `${note.san} is the best move` : `${note.san} works`, text: [note.best ? 'You found it.' : `Good enough. The engine liked ${g.best.san} a little more.`], buttons: rest === undefined ? [leave('Back to the game', true)] : [['Next mistake', () => practise(rest), true], leave('Back to the game')] };
+  if (note.ok) return { cls: triedAs(note), head: praise(note), text: [note.equal ? 'Nothing is better here.' : note.best ? 'You found it.' : `Good enough. The engine liked ${g.best.san} a little more.`], buttons: rest === undefined ? [leave('Back to the game', true)] : [['Next mistake', () => practise(rest), true], leave('Back to the game')] };
   return { cls: note.cls, head: `${note.san} is not it`, text: [note.reply ? `The strongest answer would be ${note.reply}.` : ''], buttons: [['Try again', () => { retry.move = null; retry.note = null; draw(); }, true], ['Show best', () => { set({ retry: null }); showBest(i); }], leave('Stop')] };
 }
 export function drawReview() {
