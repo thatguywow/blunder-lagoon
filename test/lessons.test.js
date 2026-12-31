@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LESSONS, SECTIONS, bookMoves, course, levelName } from '../lessons.js';
 import { COMMON, MEET, vary } from '../lessons-words.js';
-import { NAMES } from '../opening-names.js';
-import { search } from '../lessons-find.js';
-import { opening } from '../openings.js';
+import { LINES } from '../opening-lines.js';
+import { search, variations } from '../lessons-find.js';
+import { openings } from '../openings.js';
 import { describe } from '../commentary.js';
 import { Chess, START, uci } from '../chess.js';
 
@@ -49,16 +49,22 @@ test('stock phrases vary, but stay the same for the same moves', () => {
   const t = 'It brings the king to safety and the rook into play.', said = new Set(Array.from({ length: 40 }, (_, i) => vary(t, `e4 ${i}`)));
   assert.ok(said.size > 2 && said.has(t)); assert.equal(vary(t, 'e4 e5'), vary(t, 'e4 e5')); assert.equal(vary('Something else.', 'e4'), 'Something else.');
 });
-test('named variations are found under their opening', () => {
-  const ids = new Set(LESSONS.map((o) => o.id)); for (const [id, n] of NAMES) assert.ok(ids.has(id) && n && !/undefined/.test(n), n); assert.ok(NAMES.length > 3000);
+test('named variations are found, each with its moves', () => {
+  const ids = new Set(LESSONS.map((o) => o.id)); for (const l of LINES) assert.ok(ids.has(l.id) && l.name && l.moves && !/undefined|Defense|\bCenter\b/.test(l.name), l.name);
+  assert.ok(LINES.length > 3800 && new Set(LINES.map((l) => l.name)).size > 3100);
+  for (const id of ids) for (const v of variations(id)) assert.ok(v.label && v.moves, v.name); assert.equal(new Set(LESSONS.flatMap((o) => variations(o.id).map((v) => `${o.id} ${v.name}`))).size, LESSONS.reduce((n, o) => n + variations(o.id).length, 0));
   const find = (t) => { const f = search(t); return LESSONS.filter((o) => f(o) !== null).map((o) => o.id); };
   assert.equal(find('').length, LESSONS.length); assert.deepEqual(find('zzzz'), []); assert.deepEqual(find('siroccopteryx').sort(), ['colle', 'pterodactyl']);
-  for (const [t, id] of [['Karpov Variation', 'alekhine'], ['kadas', 'kadas'], ['caro kann', 'carokann'], ["bird's defense", 'birddefence'], ['Center Game', 'centregame'], ['Alekhine: Balogh', 'alekhine'], ['dunst', 'vangeet'], ['mexican', 'blackknightstango'], ['Göring', 'goring'], ['goring', 'goring']]) assert.ok(find(t).includes(id), `${t}: ${find(t)}`);
-  assert.equal(search('ruy')(LESSONS.find((o) => o.id === 'ruy')), ''); assert.deepEqual(search('balogh')(LESSONS.find((o) => o.id === 'alekhine')), ['Alekhine Defence: Balogh Variation']);
+  for (const [t, id] of [['Karpov Variation', 'alekhine'], ['kadas', 'kadas'], ['caro kann', 'carokann'], ["bird's defense", 'birddefence'], ['Center Game', 'centregame'], ['Alekhine: Balogh', 'alekhine'], ['dunst', 'vangeet'], ['mexican', 'blackknightstango'], ['Göring', 'goring'], ['goring', 'goring'], ['open game', 'italian'], ['nimzowitsch larsen', 'larsen']]) assert.ok(find(t).includes(id), `${t}: ${find(t)}`);
+  assert.equal(search('ruy')(LESSONS.find((o) => o.id === 'ruy')), ''); const [hit] = search('balogh')(LESSONS.find((o) => o.id === 'alekhine')); assert.deepEqual([hit.name, hit.label, hit.moves], ['Alekhine Defence: Balogh Variation', 'Balogh Variation', 'e4 Nf6 e5 Nd5 d4 d6 Bc4']);
 });
-test('openings with a lesson are named in games, but odd moves are not book moves', () => {
-  const at = (s) => opening(s.split(' '));
-  assert.deepEqual(at('Nh3 d5 g3'), { ply: 0, name: 'Amar Opening' }); assert.equal(at('f3').name, 'Barnes Opening'); assert.equal(at('f3').ply, 0);
-  assert.equal(at('e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6').name, 'Sicilian, Taimanov'); assert.equal(at('e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6').ply, 8);
-  assert.equal(at('e4 e5 Nf3 Nc6 Nxe5').name, 'Irish Gambit'); assert.equal(at('e4 e5 Nf3 Nc6 Nxe5').ply, 4); assert.equal(at('d4 Nf6 c4 c5 d5 Ne4').name, 'Vulture Defence');
+test('every named line can be played, and no position has two names', () => {
+  const at = new Map(); for (const l of LINES) { const g = new Chess(START); for (const m of l.moves.split(' ')) { const x = g.parse(m); assert.ok(x, `${l.name}: ${m}`); g.make(x); } if (l.also) continue; const k = `${g.lo} ${g.hi}`; assert.ok(!at.has(k) || at.get(k) === l.name, `${l.name} and ${at.get(k)}`); at.set(k, l.name); }
+});
+test('openings are named as they are played, also when the moves come in another order', () => {
+  const at = (s) => openings(s.split(' ')), name = (s) => at(s).at(-1).name;
+  assert.deepEqual([...new Set(at('e4 e5 Nf3 Nc6 Bb5 a6 Ba4').map((x) => x.name))], ["King's Pawn Game", "King's Knight Opening", "King's Knight Opening: Normal Variation", 'Ruy Lopez', 'Ruy Lopez: Morphy Defence', ...(name('e4 e5 Nf3 Nc6 Bb5 a6 Ba4') === 'Ruy Lopez: Morphy Defence' ? [] : [name('e4 e5 Nf3 Nc6 Bb5 a6 Ba4')])]);
+  assert.equal(name('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3'), 'Sicilian Defence: Najdorf Variation, English Attack'); assert.equal(name('c4 Nf6 Nc3 e6 d4 Bb4 Qc2'), 'Nimzo-Indian Defence: Classical Variation'); assert.equal(name('Nc3 c5 e4 Nc6 Nf3 e6 d4 cxd4 Nxd4'), 'Sicilian Defence: Taimanov Variation');
+  assert.equal(name('e3 d5 d3 e5 Ne2 Nf6 Ng3'), 'The Cow'); assert.equal(name('e4 e5 Nf3 Nc6 Bc4 h5'), 'Italian Game'); assert.deepEqual(openings([]), []); // the last name stays
+  assert.equal(at('e4 e5 Nf3 Nc6 Bc4 h5').at(-1).known, false); assert.deepEqual(at('f3')[0], { name: 'Barnes Opening', known: true, taught: false }); assert.ok(at('e4 e5 f4')[2].taught); // sound enough to be taught
 });

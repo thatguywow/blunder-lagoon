@@ -6,10 +6,10 @@ import { portrait } from './faces.js';
 import { ICON } from './icons.js';
 import { LESSONS, SECTIONS, bookMoves, course, lesson as lessonOf, levelName } from './lessons.js';
 import { MEET, vary } from './lessons-words.js';
-import { search } from './lessons-find.js';
-import { $, ARROW, el } from './basics.js';
+import { search, variations } from './lessons-find.js';
+import { $, ARROW, NAME, el } from './basics.js';
 import { keep, prefs, progress } from './settings.js';
-import { G, L, S, drag, myTurn, set } from './state.js';
+import { G, L, S, drag, grid, myTurn, set } from './state.js';
 import { moveSound, sound } from './sound.js';
 import { toast } from './actions.js';
 import { numberedLine, speakable } from './coach.js';
@@ -40,12 +40,15 @@ function keyMoves(o) { // the moves most lines of an opening share: its picture 
   for (const m of all) for (let n = best.length + 1; n <= m.length; n++) if (all.filter((x) => sharedBy(x, m) >= n).length > all.length / 2) best = m.slice(0, n); else break;
   return best;
 }
-export function openLesson(id, mode, line = null, stage = 'learn') { // without a line: the overview
+function enter() { // the lesson page, with nothing left over from a game
   clearTimeout(lessonTimer); endDrill();
   if (!L && G?.clock && !G.result && G.moves.length > 1) toast('Your game clock keeps running during the lesson.');
   set({ at: null, review: null, retry: null, premoves: [], sent: null, show: null, sel: null, promoAsk: null, arrows: [], marks: [], flipped: false, from: null });
   set({ screen: 'lesson' }); showScreen();
-  if (line === null) { set({ L: { id, mode, line: 0, i: 0, stage: 'intro' } }); place2(keyMoves(lessonOf(id))); draw(); return; }
+}
+export function openLesson(id, mode, line = null, stage = 'learn') { // without a line: the overview
+  const named = L?.stage === 'named' && L.id === id ? L.v.name : ''; enter(); // back from a variation: to its place in the list
+  if (line === null) { set({ L: { id, mode, line: 0, i: 0, stage: 'intro', named } }); place2(keyMoves(lessonOf(id))); draw(); if (named) $('lessonMore').querySelector('.named .on')?.scrollIntoView({ block: 'center' }); return; }
   const lines = course(id, mode).lines;
   set({ L: { id, mode, line, i: 0, stage, hint: 0, slip: '', clean: true } });
   // A line that starts like an earlier one is played up to the point where they part.
@@ -53,8 +56,14 @@ export function openLesson(id, mode, line = null, stage = 'learn') { // without 
   L.parted = L.skip; if (L.skip < 2) L.skip = L.parted = 0;
   place2([]); draw(); lessonTimer = setTimeout(lessonStep, L.skip ? 500 : 250);
 }
+// A named variation of the opening: its position, and the moves that lead there one by one, each with its reason.
+export function openVariation(id, name) {
+  const v = variations(id).find((x) => x.name === name), moves = v.moves.split(' '); enter();
+  set({ L: { id, mode: 'learn', line: 0, i: moves.length, stage: 'named', v: { ...v, moves } } }); place2(moves); draw();
+}
+const movesNow = () => (L.stage === 'named' ? L.v.moves : lineNow().moves);
 export function endLesson() { if (!L) return; clearTimeout(lessonTimer); set({ L: null }); set({ S: G }); set({ at: null, show: null, sel: null }); if (drag) endDrag(); }
-function lessonAt(i) { L.i = i; L.hint = 0; L.slip = ''; place2(lineNow().moves.slice(0, i)); }
+function lessonAt(i) { L.i = i; L.hint = 0; L.slip = ''; place2(movesNow().slice(0, i)); }
 function lessonStep() { // the other side's move, or the end of the line
   const { moves } = lineNow();
   if (L.skip && L.i < L.skip) { lessonAt(L.i + 1); tapFor(); if (L.i >= L.skip) { L.skip = 0; lessonAt(L.i); } draw(); lessonTimer = setTimeout(lessonStep, L.skip ? 230 : 700); return; }
@@ -72,6 +81,7 @@ export function lessonMove(m) {
   lessonAt(L.i + 1); tapFor(); draw(); lessonTimer = setTimeout(lessonStep, 650);
 }
 export function lessonBack() { // to the student's move before this one
+  if (L.stage === 'named') { if (L.i) { lessonAt(L.i - 1); draw(); } return; }
   if (!['learn', 'recall'].includes(L.stage) && L.stage !== 'end') return;
   if (L.stage === 'end') L.stage = L.was;
   clearTimeout(lessonTimer); L.skip = 0; let i = L.i - 1; const mine = course(L.id, L.mode).side === 'w' ? 0 : 1;
@@ -79,7 +89,9 @@ export function lessonBack() { // to the student's move before this one
   if (i < 0 || i % 2 !== mine) { lessonAt(0); lessonTimer = setTimeout(lessonStep, 500); } else lessonAt(i);
   draw();
 }
-export function lessonShow() { if (L.stage === 'end' || L.stage === 'intro' || !myTurn()) return; L.clean = false; lessonMove(uci(new Chess(S.fens.at(-1)).parse(lineNow().moves[L.i]))); }
+export function lessonShow() {
+  if (L.stage === 'named') { if (L.i >= L.v.moves.length) openLesson(L.id, 'learn'); else { lessonAt(L.i + 1); tapFor(); draw(); } return; }
+  if (L.stage === 'end' || L.stage === 'intro' || !myTurn()) return; L.clean = false; lessonMove(uci(new Chess(S.fens.at(-1)).parse(lineNow().moves[L.i]))); }
 export function lessonHint() { if (L.stage !== 'recall' || !myTurn()) return; L.hint = Math.min(2, L.hint + 1); L.clean = false; draw(); }
 const wanted = () => (L && ['learn', 'recall'].includes(L.stage) && S.turn === S.you && L.i < lineNow().moves.length ? uci(new Chess(S.fens.at(-1)).parse(lineNow().moves[L.i])) : null);
 export function lessonArrows() { const w = wanted(); return w && (L.stage === 'learn' || L.hint > 1) ? [[w.slice(0, 2), w.slice(2, 4), ARROW.best, .9]] : []; }
@@ -88,7 +100,8 @@ export function lessonMarks() { const w = L && L.stage === 'recall' && L.hint ==
 function whyMove(c, moves) {
   const said = c.note(moves); if (said) return said;
   const g = new Chess(START), last = moves.length - 1; let prev; for (let k = 0; k < last; k++) { const x = g.parse(moves[k]); prev = moves[k].includes('x') ? uci(x) : undefined; g.make(x); }
-  return vary(describe(g.fen(), uci(g.parse(moves[last])), c.side === 'w' ? 0 : 1, prev), moves.join()).replace(/'/g, '’');
+  const m = uci(g.parse(moves[last])), says = describe(g.fen(), m, c.side === 'w' ? 0 : 1, prev) || `The ${NAME[grid(g.fen()).get(m.slice(0, 2)).toLowerCase()]} takes up a new place on ${m.slice(2, 4)}.`;
+  return vary(says, moves.join()).replace(/'/g, '’');
 }
 const why = (i) => whyMove(course(L.id, L.mode), lineNow().moves.slice(0, i + 1));
 function lessonWords() { // { head, text: [html-free paragraphs], mood }
@@ -99,6 +112,10 @@ function lessonWords() { // { head, text: [html-free paragraphs], mood }
     return { head: L.was === 'recall' ? (L.clean ? 'All from memory!' : 'You got there') : 'Line complete', mood: 'joy', text: [l.next, ...(L.was === 'recall' && !L.clean ? ['You needed a little help. Try it once more to make it stick.'] : all && L.was === 'learn' ? [L.mode === 'learn' ? 'You have seen every line of this opening. Play it against me, or learn how to defend against it.' : 'You have seen every line. Now try it against me.'] : [])] };
   }
   const i = L.i, prev = i - 1, text = [];
+  if (L.stage === 'named') {
+    const [family, ...rest] = L.v.name.replace(/'/g, '’').split(': ');
+    return { head: rest.join(': ') || family, text: [rest.length ? `${family}.` : '', i ? `${1 + (prev >> 1)}${prev % 2 ? '...' : '.'} ${S.moves[prev].san}. ${whyMove(c, L.v.moves.slice(0, i))}` : 'The start position. Next plays the moves one by one.'] };
+  }
   if (L.skip) return { head: l.name, text: ['It starts the same way. Watch where it turns off.'] };
   if (S.turn !== S.you && i < l.moves.length && i % 2 !== (S.you === 'w' ? 0 : 1)) return { head: l.name, text: [L.stage === 'recall' ? `${S.moves.at(-1)?.san || ''} is right.` : 'Good.'], mood: 'joy' };
   if (i >= l.moves.length) return { head: l.name, text: ['Good.'], mood: 'joy' };
@@ -123,11 +140,11 @@ export function drawLesson() {
   if (fresh) { document.querySelector('[data-name=lesson] .flow').scrollTop = 0; // new words start at the top, also when a button further down was pressed
     say2.style.animation = 'none'; void say2.offsetWidth; say2.style.animation = ''; face2.firstChild.toggleAttribute('data-talking', true); clearTimeout(L.mouth); L.mouth = setTimeout(() => face2.firstChild?.removeAttribute('data-talking'), Math.min(2200, 300 + w.text.join('').length * 16)); if (prefs.voice && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(speakable(w.text.join(' ')))); } }
   const btn = (words, fn, cls = 'btn', i = '') => { const b = el(`<button class="${cls}">${i && ICON[i]}<span></span></button>`); b.lastChild.textContent = words; b.onclick = fn; return b; };
-  const total = lineNow().moves.length, running = ['learn', 'recall'].includes(L.stage), all = d.seen.length >= c.lines.length;
+  const named = L.stage === 'named', total = movesNow().length, running = named || ['learn', 'recall'].includes(L.stage), all = d.seen.length >= c.lines.length;
   $('lessonBar').hidden = L.stage === 'intro'; $('lessonBar').firstChild.style.width = `${(100 * (L.stage === 'end' ? total : L.i)) / total}%`;
   const next = c.lines.findIndex((_, i) => i > L.line && !d.seen.includes(i)), first = c.lines.findIndex((_, i) => !d.seen.includes(i)), go2 = next >= 0 ? next : first;
   const play = (mode) => startGame('coach', course(o.id, mode).side, { lesson: { id: o.id, mode } });
-  const btns = running ? [btn('Back', lessonBack, 'btn', 'prev'), L.stage === 'learn' || L.hint > 1 ? btn('Play it for me', lessonShow, 'btn', 'next') : btn(L.hint ? 'Show the move' : 'Hint', lessonHint, 'btn', 'bulb')]
+  const btns = named ? [btn('Back', lessonBack, 'btn', 'prev'), L.i < total ? btn('Next', lessonShow, 'btn', 'next') : btn('To the lesson', lessonShow, 'btn', 'openings')] : running ? [btn('Back', lessonBack, 'btn', 'prev'), L.stage === 'learn' || L.hint > 1 ? btn('Play it for me', lessonShow, 'btn', 'next') : btn(L.hint ? 'Show the move' : 'Hint', lessonHint, 'btn', 'bulb')]
     : L.stage === 'end' ? [...(L.was === 'recall' && !L.clean ? [btn('Try again from memory', () => openLesson(o.id, L.mode, L.line, 'recall'), 'go')] : go2 >= 0 ? [btn(`Next: ${c.lines[go2].name}`, () => openLesson(o.id, L.mode, go2), 'go')] : []),
         ...(L.was === 'learn' ? [btn('Do it from memory', () => openLesson(o.id, L.mode, L.line, 'recall'), go2 >= 0 ? 'btn' : 'btn')] : [])]
       : [btn(all ? 'Go through it again' : d.seen.length ? 'Continue learning' : L.mode === 'learn' ? 'Start the lesson' : 'Start the defence', () => openLesson(o.id, L.mode, all ? 0 : first), all ? 'btn' : 'go')];
@@ -137,7 +154,11 @@ export function drawLesson() {
   const ideas = w.ideas?.length ? [el('<h3>The ideas</h3>'), (() => { const u = document.createElement('ul'); u.append(...w.ideas.map((x) => { const li = document.createElement('li'); li.textContent = x; return li; })); return u; })()] : [];
   const lines = el('<div class="lines"></div>'); lines.append(...c.lines.map((l, i) => { const mem = d.mem.includes(i), seen = d.seen.includes(i), b = el(`<button class="${i === L.line && L.stage !== 'intro' ? 'on' : ''}"><i class="${mem ? 'mem' : seen ? 'seen' : ''}">${mem ? '★' : seen ? '✓' : i + 1}</i><span></span><small>${mem ? 'from memory' : seen ? 'seen' : ''}</small></button>`); b.querySelector('span').textContent = l.name; b.onclick = () => openLesson(o.id, L.mode, i, seen ? 'recall' : 'learn'); b.title = seen ? 'Play this line from memory' : 'Learn this line'; return b; }));
   const sheet = running || L.stage === 'end' ? [el('<h3>Moves so far</h3>'), (() => { const p = el('<p class="sheet"></p>'); p.textContent = numberedLine(START, S.moves.map((m) => m.san)) || 'None yet'; return p; })()] : [];
-  $('lessonMore').replaceChildren(...sheet, ...ideas, el(`<h3>${L.mode === 'learn' ? `Lines, you play ${us === 'w' ? 'White' : 'Black'}` : `Defence lines, you play ${us === 'w' ? 'White' : 'Black'}`}</h3>`), lines);
+  if (named) { btns[0].disabled = !L.i; $('lessonMore').replaceChildren(...sheet); return; }
+  // Every variation with a name that belongs here. Many openings have dozens, so the list is closed at first.
+  const others = L.stage === 'intro' && L.mode === 'learn' ? variations(o.id) : [], more = others.length ? el(`<details class="named" ${L.named ? 'open' : ''}><summary>Named variations <small>${others.length}</small></summary><div class="lines"></div></details>`) : '';
+  if (more) { more.ontoggle = () => { L.named ||= more.open; }; more.lastChild.append(...others.map((v) => { const b = el(`<button class="${v.name === L.named ? 'on' : ''}"><span></span></button>`); b.firstChild.textContent = v.label; b.onclick = () => openVariation(o.id, v.name); return b; })); }
+  $('lessonMore').replaceChildren(...sheet, ...ideas, el(`<h3>${L.mode === 'learn' ? `Lines, you play ${us === 'w' ? 'White' : 'Black'}` : `Defence lines, you play ${us === 'w' ? 'White' : 'Black'}`}</h3>`), lines, more);
 }
 const soft = (name) => name.replace(/(Hyper|Konstantino|Counter|Frankenstein-|Weiden)(?=[a-zA-Z])/g, '$1\u00ad'); // where a long name may break on a narrow card
 export function fillOpenings() {
@@ -149,18 +170,15 @@ export function fillOpenings() {
   const fill = () => {
     // Lessons found by their own name or lines come first, then those that hold a variation of that name.
     const found = search(find.value), here = LESSONS.filter((o) => kinds[prefs.openings][1](o) && found(o) !== null), own = (o) => found(o) === '';
-    const groups = [...SECTIONS.map((s) => [s, here.filter((o) => o.section === s.id && own(o))]), [{ name: 'Among the variations', note: 'These lessons teach the opening it belongs to' }, here.filter((o) => !own(o))]].filter(([, l]) => l.length);
-    list.replaceChildren(...(groups.length ? groups.map(([s, l]) => {
-      const sec = el(`<section class="group"><h3>${s.name}</h3><p>${s.note}</p><div class="boards"></div></section>`);
-      sec.lastChild.append(...l.map((o) => {
-        const g = new Chess(START); let last; for (const m of keyMoves(o)) { const x = g.parse(m); last = uci(x); g.make(x); }
-        const parts = ['learn', 'defend'].filter((m) => o[m]), total = parts.reduce((n, m) => n + course(o.id, m).lines.length, 0), seen = parts.reduce((n, m) => n + done(o.id, m).seen.length, 0);
-        const other = found(o);
-        const b = el(`<button data-open="${o.id}">${mini(g.fen(), o.side === 'b', last)}<div>${soft(o.name)}</div><small>${other ? `${other[0].split(': ').at(-1)}${other.length > 1 ? ` and ${other.length - 1} more` : ''}` : `${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}`}</small><span class="prog"><b style="width:${(100 * seen) / total}%"></b></span></button>`);
-        b.onclick = () => openLesson(o.id, 'learn'); return b;
-      }));
-      return sec;
-    }) : [el('<p class="lead">No opening by that name here. Try a shorter word, such as “sicil” or “queen”, or choose All.</p>')]));
+    const card = (o, moves, name, small, bar, fn) => { const g = new Chess(START); let last; for (const m of moves) { const x = g.parse(m); last = uci(x); g.make(x); } const b = el(`<button>${mini(g.fen(), o.side === 'b', last)}<div>${soft(name)}</div><small>${small}</small>${bar}</button>`); b.onclick = fn; return b; };
+    const whole = (o) => {
+      const parts = ['learn', 'defend'].filter((m) => o[m]), total = parts.reduce((n, m) => n + course(o.id, m).lines.length, 0), seen = parts.reduce((n, m) => n + done(o.id, m).seen.length, 0);
+      const b = card(o, keyMoves(o), o.name, `${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}`, `<span class="prog"><b style="width:${(100 * seen) / total}%"></b></span>`, () => openLesson(o.id, 'learn')); b.dataset.open = o.id; return b;
+    };
+    const group = (name, note, cards) => { const sec = el(`<section class="group"><h3>${name}</h3><p>${note}</p><div class="boards"></div></section>`); sec.lastChild.append(...cards); return sec; };
+    const parts = here.filter((o) => !own(o)).flatMap((o) => found(o).map((v) => [o, v])), MOST = 60, groups = SECTIONS.map((s) => [s, here.filter((o) => o.section === s.id && own(o))]).filter(([, l]) => l.length).map(([s, l]) => group(s.name, s.note, l.map(whole)));
+    if (parts.length) groups.push(group('Named variations', parts.length > MOST ? `The first ${MOST} of ${parts.length}. Write more of the name to see fewer.` : 'Each belongs to the lesson below its name', parts.slice(0, MOST).map(([o, v]) => { const b = card(o, v.moves.split(' '), v.label, o.name, '', () => openVariation(o.id, v.name)); b.dataset.named = v.name; return b; })));
+    list.replaceChildren(...(groups.length ? groups : [el('<p class="lead">No opening by that name here. Try a shorter word, such as “sicil” or “queen”, or choose All.</p>')]));
   };
   find.oninput = fill; fill();
 }

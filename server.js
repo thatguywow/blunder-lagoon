@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess, START, uci, whyNotPosition } from './chess.js';
 import { Stockfish, chooseMove, findStockfish } from './stockfish.js';
-import { Grader, MARK, named, rate, summarise, winChance } from './review.js';
+import { Grader, MARK, named, namesOf, rate, summarise, winChance, missedMate } from './review.js';
 import { clues, threats } from './commentary.js';
 import { met, recall } from './memory.js';
 import { ROUNDS, playOn, positionKey, spotsIn, tryOut } from './practice.js';
@@ -181,7 +181,7 @@ function lookAt(f) {
   const g = readGame(f), plays = !g.free && g.moves.some((m) => m.by === 'you'), needs = plays && !(g.evals.length > g.moves.length && g.evals.every(Boolean));
   let spots = null; // worked out when practice is opened
   // row is the game in the list of past games, met what its bot remembers of it.
-  const row = { id: g.id, you: g.you, bot: g.bot, guest: g.guest, free: g.free, played: g.played, moves: Math.ceil(g.moves.length / 2), result: g.result, accuracy: g.accuracy, clock: g.clock && { base: g.clock.base, inc: g.clock.inc }, opening: named(g).name, own: g.startFen !== START };
+  const row = { id: g.id, you: g.you, bot: g.bot, guest: g.guest, free: g.free, played: g.played, moves: Math.ceil(g.moves.length / 2), result: g.result, accuracy: g.accuracy, clock: g.clock && { base: g.clock.base, inc: g.clock.inc }, opening: named(g), own: g.startFen !== START };
   const seen = g.bot && g.bot !== 'coach' && !g.guest && !g.free && ['1-0', '0-1', '1/2-1/2'].includes(g.result?.score) ? { ...met(g), at } : null;
   const news = { f, at, id: g.id, plays, needs, row, met: seen, get spots() { return spots ??= g.evals.some(Boolean) ? spotsIn(readGame(f)) : []; } };
   about.set(f, news); return news;
@@ -274,7 +274,7 @@ function view() {
     moves: game.moves.map(({ san, uci: u, by }) => ({ san, uci: u, by })), grades,
     evals: fens.map((f, i) => { const e = game.evals[i]; return e?.fen === f ? { cp: e.cp, mate: e.mate, won: e.won, chance: winChance(e), depth: e.depth, top: e.lines.slice(0, 3).map((l) => ({ ...l, line: l.line.slice(0, 7) })) } : null; }),
     best: (({ evals: ev }, n) => (ev[n]?.fen === fens[n] && ev[n].lines[0]) || null)(game, fens.length - 1),
-    result: r, summary: r ? summarise(game, fens, grades, r, numbered) : null, opening: named(game).name, check: board.inCheck(),
+    result: r, summary: r ? summarise(game, fens, grades, r, numbered) : null, opening: named(game), names: namesOf(game), check: board.inCheck(),
     clock: c && { base: c.base, inc: c.inc, w: c.w, b: c.b, running: c.at ? side() : null },
     threats: r || (side() !== game.you && !game.free) ? [] : (threatFor[0] === now ? threatFor : (threatFor = [now, threats(now)]))[1],
     legal: !r && !game.idle && (side() === game.you || game.free) ? board.moves().map(uci) : [],
@@ -504,7 +504,8 @@ const actions = {
     need(a?.fen === fen, 'Still checking this position. Try again in a moment.');
     const san = g.san(m), sign = g.turn ? -1 : 1, b = await evaluate(game.startFen, [...played(ply), uci(m)], `movetime ${GRADE_MS}`, 1);
     const loss = a.lines[0].uci === uci(m) ? 0 : Math.max(0, (winChance(a) - winChance(b)) * sign);
-    return { san, best: a.lines[0].uci === uci(m) || b.won !== undefined, ok: loss < 5, cls: rate(loss), reply: b.lines[0]?.line[0] };
+    const gone = a.lines[0].uci !== uci(m) && missedMate(a, b, !g.turn);
+    return { san, best: a.lines[0].uci === uci(m) || b.won !== undefined, ok: loss < 5 && !gone, cls: gone ? 'miss' : rate(loss), reply: b.lines[0]?.line[0] };
   },
 };
 
@@ -521,7 +522,7 @@ async function body(req, most) {
 }
 const JS = 'text/javascript', PAGES = { '/': ['public/index.html', 'text/html'], '/style.css': ['public/style.css', 'text/css'] };
 for (const f of fs.readdirSync(path.join(ROOT, 'public'))) if (f.endsWith('.js')) PAGES[`/${f}`] = [`public/${f}`, JS];
-for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-black', 'lessons-find', 'lessons-more', 'lessons-rare', 'lessons-white', 'lessons-words', 'opening-names', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
+for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-black', 'lessons-find', 'lessons-more', 'lessons-rare', 'lessons-white', 'lessons-words', 'opening-lines', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
 const server = http.createServer(async (req, res) => {
   try {
     // Only this computer, and only our own page: other sites cannot drive the board.

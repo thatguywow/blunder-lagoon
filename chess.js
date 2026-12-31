@@ -231,7 +231,8 @@ export class Chess {
     this.castle = st.castle; this.ep = st.ep; this.half = st.half; this.lo = st.lo; this.hi = st.hi;
   }
 
-  moves() { return this.pseudo().filter((m) => this.make(m) && (this.undo(), true)); }
+  legal(m) { return this.make(m) && (this.undo(), true); } // for a pseudo-legal move
+  moves() { return this.pseudo().filter((m) => this.legal(m)); }
 
   // How many times the current position occurred earlier in the game.
   repeats() {
@@ -269,7 +270,7 @@ export class Chess {
     if (flags(m) & CASTLE) out = t > f ? 'O-O' : 'O-O-O';
     else if (p === P) out = (isCapture(m) ? sqName(f)[0] + 'x' : '') + sqName(t) + (promo(m) ? '=' + LETTERS[promo(m)] : '');
     else {
-      const rivals = this.moves().filter((x) => to(x) === t && from(x) !== f && (this.board[from(x)] & 7) === p);
+      const rivals = this.pseudo().filter((x) => to(x) === t && from(x) !== f && (this.board[from(x)] & 7) === p && this.legal(x));
       let dis = '';
       if (rivals.length) {
         const sameFile = rivals.some((x) => (from(x) & 7) === (f & 7)), sameRank = rivals.some((x) => from(x) >> 4 === f >> 4);
@@ -285,10 +286,10 @@ export class Chess {
 
   // Accepts SAN ("Nf3", "exd5", "O-O") or coordinates ("g1f3"). Returns 0 if not legal.
   parse(text) {
-    const clean = (s) => s.replace(/[+#!?=\s]/g, '').replace(/0/g, 'O');
-    const legal = this.moves();
-    const raw = String(text).trim();
-    return legal.find((m) => uci(m) === raw.toLowerCase()) || legal.find((m) => clean(this.san(m)) === clean(raw)) || 0;
+    const clean = (s) => s.replace(/[+#!?=\s]/g, '').replace(/0/g, 'O'), raw = String(text).trim(), all = this.pseudo(), want = clean(raw);
+    const m = all.find((x) => uci(x) === raw.toLowerCase() && this.legal(x)); if (m) return m;
+    // Naming a move takes time, so only those to the right square are looked at.
+    return all.find((x) => (flags(x) & CASTLE || want.includes(sqName(to(x)))) && this.legal(x) && clean(this.san(x)) === want) || 0;
   }
 
   perft(d) {

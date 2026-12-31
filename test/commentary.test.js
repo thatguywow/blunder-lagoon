@@ -1,18 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Chess, START } from '../chess.js';
+import { Chess, START, uci } from '../chess.js';
 import { facts, comment, describe, isSacrifice, threats } from '../commentary.js';
 import { RANK, drawbacks } from '../reasons.js';
-import { OPENINGS, opening } from '../openings.js';
 
 const at = (moves, fen = START) => { const g = new Chess(fen); for (const m of moves.split(' ').filter(Boolean)) { const x = g.parse(m); assert.ok(x, m); g.make(x); } return g; };
 const says = (moves, move, you = 0, fen) => { const g = at(moves, fen), ok = assert.ok(g.parse(move), `${move} is not legal`), before = g.fen(), last = g.stack.at(-1)?.cap && g.stack.at(-1).m, out = facts(g, g.parse(move), you, last ? (last >> 7) & 127 : -1).map((x) => x.text).join('; '); assert.equal(g.fen(), before); return out; };
 
-test('every opening line is legal and has a name', () => {
-  for (const [moves, name] of OPENINGS) { at(moves); assert.ok(name, moves); }
-  assert.deepEqual(opening(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'h5']), { ply: 5, name: 'Italian Game' });
-  assert.deepEqual(opening([]), { ply: 0, name: '' });
-});
 test('says what a move does', () => {
   assert.match(says('e4 e5', 'Qh5'), /attacks Black's pawn on e5.*queen out early/);
   assert.match(says('e4 e5 Qh5 Nc6', 'Bc4'), /threatens Qxf7, checkmate; develops the bishop/);
@@ -144,4 +138,15 @@ test('no comment is said twice in a row while there is another true one', () => 
 test('drawbacks never throw and never disturb the board over random games', () => {
   let seed = 11; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
   for (let k = 0; k < 12; k++) { const g = new Chess(); for (let i = 0; i < 90 && !g.result(); i++) { const ms = g.moves(), m = ms[rnd(ms.length)], b = g.fen(); for (const x of drawbacks(g, m, { you: k & 1, name: 'Mabel' })) for (const w of x.say) assert.ok(!/undefined|NaN|null/.test(w) && /^[A-Z].*\.$/.test(w), w); assert.equal(g.fen(), b); g.make(m); } }
+});
+test('what counts as giving up a piece', () => {
+  const gives = (fen, san) => { const g = new Chess(fen), m = g.parse(san); assert.ok(m, san); return isSacrifice(fen, uci(m)); };
+  assert.ok(gives('rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10', 'Nxb5')); // a knight for two pawns, and the bishop was attacked
+  assert.ok(gives('3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w k - 3 13', 'Rxd7'));
+  assert.ok(gives('r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17', 'Be6')); // the queen was attacked already and stays where she is
+  assert.ok(!gives('3qk3/8/8/4p3/3N3P/2P5/8/2B1K3 w - - 0 1', 'Bg5')); // the knight is attacked, and so is the queen now: a fair exchange
+  assert.ok(!gives('k7/8/2p5/3p4/2B1N3/8/8/4K3 w - - 0 1', 'Bb3')); // forked: one of the two is lost anyway
+  assert.ok(!gives('3r2k1/2P5/8/8/8/8/8/6K1 w - - 0 1', 'c8=R')); assert.ok(!gives('3r2k1/2P5/8/8/8/8/8/6K1 w - - 0 1', 'c8=Q')); // only the pawn is lost
+  assert.ok(!gives('6k1/8/2p5/3p4/8/8/3R4/3R2K1 w - - 0 1', 'Kf2')); assert.ok(!gives('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', 'Kd2')); // a pawn is not a piece
+  assert.ok(!gives('r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', 'Bxc6')); // a trade
 });

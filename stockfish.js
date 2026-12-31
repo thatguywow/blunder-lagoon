@@ -23,6 +23,24 @@ export function findStockfish() {
   return path.join(exe.parentPath, exe.name);
 }
 
+// Collects the lines of a search. Stockfish tells all of them together, once for every depth. When its time is up in
+// the middle of a depth, the first line may be a new move whose score is only a limit, and the others have moved
+// down one place. Lines of two such groups must not be mixed: then the same move would be there twice.
+export function reader() {
+  let group = [], whole = [];
+  const settle = () => { if (group.length && group.length >= whole.length && !group.some((x) => !x || x.limit)) whole = group; };
+  return {
+    line(l) {
+      const m = /^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+) (lowerbound|upperbound)?.*? pv (.+)/.exec(l); if (!m) return;
+      if (m[2] === '1') { settle(); group = []; }
+      group[m[2] - 1] = { depth: Number(m[1]), limit: !!m[5], [m[3]]: Number(m[4]), pv: m[6].trim().split(' ') };
+    },
+    end() { // the last whole group, unless the unfinished one has found a better move
+      settle(); const list = !whole.length || (group[0] && group.length >= whole.length && group[0].pv[0] !== whole[0].pv[0]) ? group.filter(Boolean) : whole;
+      return { depth: list[0]?.depth || 0, lines: list.map(({ depth, limit, ...x }) => x) };
+    },
+  };
+}
 export class Stockfish {
   constructor(options = {}) {
     this.proc = spawn(findStockfish(), [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
@@ -52,13 +70,11 @@ export class Stockfish {
   // Resolves to { best, depth, lines: [{ cp | mate, pv: [uci] }] }, scores for the side to move.
   go(fen, moves, limits, options = {}) {
     const run = () => Promise.race([this.dead, new Promise((done) => {
-      const lines = [];
-      let depth = 0;
+      const read = reader();
       this.options(options);
       this.onLine = (l) => {
-        if (l.startsWith('bestmove')) { this.onLine = null; return done({ best: l.split(' ')[1], depth, lines: lines.filter(Boolean) }); }
-        const m = /^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*? pv (.+)/.exec(l);
-        if (m) { lines[m[2] - 1] = { [m[3]]: Number(m[4]), pv: m[5].trim().split(' ') }; if (m[2] === '1') depth = Number(m[1]); }
+        if (l.startsWith('bestmove')) { this.onLine = null; return done({ best: l.split(' ')[1], ...read.end() }); }
+        read.line(l);
       };
       this.send(`position fen ${fen}${moves.length ? ' moves ' + moves.join(' ') : ''}`);
       this.send('go ' + limits);
