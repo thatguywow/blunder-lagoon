@@ -2,7 +2,7 @@
 import { portrait } from './faces.js';
 import { $, ARROW, CLASS, NAME, VALUE, piecesEl } from './basics.js';
 import { opt, pieceArt, prefs } from './settings.js';
-import { D, FILES, L, S, arrows, at, clockAt, drag, flipped, grid, hop, hurried, isBlack, live, marks, mine, myTurn, ply, premoves, preview, promoAsk, rdrag, retry, review, rival, sel, sent, set, show, shown, shownGrid, targets, xy } from './state.js';
+import { D, FILES, L, S, arrows, clockAt, drag, flipped, grid, hop, hurried, isBlack, live, marks, mine, myTurn, ply, premoves, preview, promoAsk, rdrag, retry, review, rival, sel, sent, set, show, shown, shownGrid, targets, xy } from './state.js';
 import { sound } from './sound.js';
 import { drillArrows, drillMarks } from './drill.js';
 import { lessonArrows, lessonMarks } from './lesson.js';
@@ -16,7 +16,8 @@ for (let r = 8; r >= 1; r--) for (const f of FILES) {
   squares[f + r] = b; $('squares').append(b);
 }
 const place = (el, sq) => { const [x, y] = xy(sq); el.style.transform = `translate(${x * 100}%, ${y * 100}%)`; };
-export const graded = () => (review === 'summary' || preview() ? -1 : (live() ? S.moves.findLastIndex((m) => m.by === 'you') : at - 1));
+// The move the coach and the badge are about: during a game the player's last one, in a review the one just shown, also at the very end.
+export const graded = () => (review === 'summary' || preview() ? -1 : live() && !review ? S.moves.findLastIndex((m) => m.by === 'you') : ply() - 1);
 
 export function drawBoard() {
   const g = shownGrid(), last = preview() ? null : retry?.move || (sent && live() ? sent : S.moves[ply() - 1]?.uci), dots = sel ? targets(sel, g) : [];
