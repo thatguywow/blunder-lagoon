@@ -119,7 +119,8 @@ export function drawLesson() {
   const key = JSON.stringify([L.stage, L.line, L.i, w, d, L.hint]); if ($('lessonSay').dataset.key === key) return;
   const fresh = $('lessonSay').dataset.text !== w.text.join(); $('lessonSay').dataset.key = key; $('lessonSay').dataset.text = w.text.join();
   const say2 = $('lessonSay'); say2.replaceChildren(el('<h2></h2>'), ...w.text.filter(Boolean).map((t, i) => { const p = document.createElement('p'); p.textContent = t; if (w.last && i === w.text.length - 1) p.className = 'now'; return p; })); say2.firstChild.textContent = w.head;
-  if (fresh) { say2.style.animation = 'none'; void say2.offsetWidth; say2.style.animation = ''; face2.firstChild.toggleAttribute('data-talking', true); clearTimeout(L.mouth); L.mouth = setTimeout(() => face2.firstChild?.removeAttribute('data-talking'), Math.min(2200, 300 + w.text.join('').length * 16)); if (prefs.voice && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(speakable(w.text.join(' ')))); } }
+  if (fresh) { document.querySelector('[data-name=lesson] .flow').scrollTop = 0; // new words start at the top, also when a button further down was pressed
+    say2.style.animation = 'none'; void say2.offsetWidth; say2.style.animation = ''; face2.firstChild.toggleAttribute('data-talking', true); clearTimeout(L.mouth); L.mouth = setTimeout(() => face2.firstChild?.removeAttribute('data-talking'), Math.min(2200, 300 + w.text.join('').length * 16)); if (prefs.voice && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(speakable(w.text.join(' ')))); } }
   const btn = (words, fn, cls = 'btn', i = '') => { const b = el(`<button class="${cls}">${i && ICON[i]}<span></span></button>`); b.lastChild.textContent = words; b.onclick = fn; return b; };
   const total = lineNow().moves.length, running = ['learn', 'recall'].includes(L.stage), all = d.seen.length >= c.lines.length;
   $('lessonBar').hidden = L.stage === 'intro'; $('lessonBar').firstChild.style.width = `${(100 * (L.stage === 'end' ? total : L.i)) / total}%`;
@@ -137,6 +138,7 @@ export function drawLesson() {
   const sheet = running || L.stage === 'end' ? [el('<h3>Moves so far</h3>'), (() => { const p = el('<p class="sheet"></p>'); p.textContent = numberedLine(START, S.moves.map((m) => m.san)) || 'None yet'; return p; })()] : [];
   $('lessonMore').replaceChildren(...sheet, ...ideas, el(`<h3>${L.mode === 'learn' ? `Lines, you play ${us === 'w' ? 'White' : 'Black'}` : `Defence lines, you play ${us === 'w' ? 'White' : 'Black'}`}</h3>`), lines);
 }
+const soft = (name) => name.replace(/(Hyper|Konstantino|Counter|Frankenstein-|Weiden)(?=[a-zA-Z])/g, '$1\u00ad'); // where a long name may break on a narrow card
 export function fillOpenings() {
   $('openTalk').innerHTML = `${portrait(COACH)}<div class="say">Pick an opening. I show you every move and tell you why we play it.</div>`;
   const list = $('openList'), find = $('openFind');
@@ -144,15 +146,16 @@ export function fillOpenings() {
   if (!kinds[prefs.openings]) prefs.openings = 'all';
   $('openKinds').replaceChildren(...Object.entries(kinds).map(([k, [words]]) => { const b = el(`<button class="${prefs.openings === k ? 'on' : ''}" aria-pressed="${prefs.openings === k}">${words}</button>`); b.onclick = () => { prefs.openings = k; keep(); fillOpenings(); list.scrollTop = 0; }; return b; }));
   const fill = () => {
-    const found = search(find.value), hit = (o) => found(o) !== null;
-    const groups = SECTIONS.map((s) => [s, LESSONS.filter((o) => o.section === s.id && kinds[prefs.openings][1](o) && hit(o))]).filter(([, l]) => l.length);
+    // Lessons found by their own name or lines come first, then those that hold a variation of that name.
+    const found = search(find.value), here = LESSONS.filter((o) => kinds[prefs.openings][1](o) && found(o) !== null), own = (o) => found(o) === '';
+    const groups = [...SECTIONS.map((s) => [s, here.filter((o) => o.section === s.id && own(o))]), [{ name: 'Among the variations', note: 'These lessons teach the opening it belongs to' }, here.filter((o) => !own(o))]].filter(([, l]) => l.length);
     list.replaceChildren(...(groups.length ? groups.map(([s, l]) => {
       const sec = el(`<section class="group"><h3>${s.name}</h3><p>${s.note}</p><div class="boards"></div></section>`);
       sec.lastChild.append(...l.map((o) => {
         const g = new Chess(START); let last; for (const m of keyMoves(o)) { const x = g.parse(m); last = uci(x); g.make(x); }
         const parts = ['learn', 'defend'].filter((m) => o[m]), total = parts.reduce((n, m) => n + course(o.id, m).lines.length, 0), seen = parts.reduce((n, m) => n + done(o.id, m).seen.length, 0);
         const other = found(o);
-        const b = el(`<button data-open="${o.id}">${mini(g.fen(), o.side === 'b', last)}<div>${o.name}</div><small>${other ? `${other[0].split(': ').at(-1)}${other.length > 1 ? ` and ${other.length - 1} more` : ''}` : `${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}`}</small><span class="prog"><b style="width:${(100 * seen) / total}%"></b></span></button>`);
+        const b = el(`<button data-open="${o.id}">${mini(g.fen(), o.side === 'b', last)}<div>${soft(o.name)}</div><small>${other ? `${other[0].split(': ').at(-1)}${other.length > 1 ? ` and ${other.length - 1} more` : ''}` : `${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}`}</small><span class="prog"><b style="width:${(100 * seen) / total}%"></b></span></button>`);
         b.onclick = () => openLesson(o.id, 'learn'); return b;
       }));
       return sec;

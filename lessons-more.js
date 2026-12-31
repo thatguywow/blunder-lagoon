@@ -480,7 +480,7 @@ export const MORE = [
     ],
     defend: [
       ['Strong centre', 'e4 b6 {It makes room for the bishop on b7.} d4 {Take the centre you are offered.} Bb7 Bd3 {Defend e4 with a bishop, not with the knight that can be pinned.} e6 Nf3 {Develop.} c5 c3 {Hold d4.} Nf6 Qe2 {Defend e4 once more.} Be7 O-O {Castle. You have more space and safe pieces.}', 'Push e5 at the right moment and use the bishop on d3 against h7.'],
-      ['The f5 trap', 'e4 b6 d4 Bb7 Bd3 f5 {A greedy idea: Black wants g2 and the rook.} exf5 {Take.} Bxg2 Qh5+ {The diagonal is open.} g6 fxg6 {Let the rook go. You want the king.} Nf6 gxh7+ {Uncover the bishop and give up the queen!} Nxh5 Bg6# {Checkmate.}', 'This trap is almost 400 years old. If Black plays Bg7 instead of Nf6, take on h7 and you keep a strong attack.'],
+      ['The f5 trap', 'e4 b6 d4 Bb7 Bd3 f5 {A greedy idea: Black wants g2 and the rook.} exf5 {Take.} Bxg2 Qh5+ {The diagonal is open.} g6 fxg6 {Let the rook go. You want the king.} Nf6 gxh7+ {Uncover the bishop and give up the queen!} Nxh5 Bg6# {Checkmate.}', 'This trap is about 400 years old. If Black plays Bg7 instead of Nf6, take on h7 and you keep a strong attack.'],
     ] },
   { id: 'stgeorge', name: 'St. George Defence', side: 'b', section: 'be4', level: 2, risky: true, key: 'e4 a6 d4 b5',
     about: 'In 1980 Tony Miles answered e4 with a6 and beat Anatoly Karpov, the world champion. You give up the centre and attack it from the side with a bishop on b7. White is better, but the shock is real.',

@@ -476,7 +476,7 @@ export const LESSONS = [
       ['Accept and castle by hand', 'd4 Nf6 c4 c5 d5 b5 cxb5 {Take it.} a6 bxa6 {Take this too. You need to know the plan.} g6 {It makes room for the bishop on g7.} Nc3 {Develop.} Bxa6 e4 {Take the centre, even if you lose the right to castle.} Bxf1 Kxf1 d6 Nf3 Bg7 g3 {Make a safe home on g2 for the king.} O-O Kg2', 'You are a pawn up. Play Re1 and h3 and hold the queenside.'],
       ['Black tries e6', 'd4 Nf6 c4 c5 d5 b5 cxb5 e6 {Black wants the centre instead.} Nc3 {Develop and hold d5.} exd5 Nxd5 {Take with the knight. It stands very well here.} Bb7 e4 {Defend the knight and take space.}', 'You are a pawn up with a strong knight. Play Bc4 and develop.'],
     ] },
-  ...MORE, ...WHITE, ...BLACK, ...RARE,
+  ...MORE, ...WHITE, ...RARE, ...BLACK,
 ];
 
 // ---------- reading the lines ----------
