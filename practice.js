@@ -40,7 +40,7 @@ export function tryOut({ fen, prev, move, you, a, b }) {
   if (prev) { const p = new Chess(prev.fen); game.moves[0].san = p.san(p.parse(prev.uci)); }
   game.moves.at(-1).san = san;
   const r = new Grader().grade(game, prev ? [prev.fen, fen, g.fen()] : [fen, g.fen()], prev ? 1 : 0);
-  const ok = r.loss < RIGHT, best = a.lines[0].uci === move || !!b.won;
+  const ok = r.loss < RIGHT && r.cls !== 'miss', best = a.lines[0].uci === move || !!b.won;
   return { san, ok, best, cls: r.cls, text: r.text, reply: ok ? null : b.lines[0] && { uci: b.lines[0].uci, san: b.lines[0].line[0] } };
 }
 // Whether a line is worth playing on after the reply: only one move would count as right there,

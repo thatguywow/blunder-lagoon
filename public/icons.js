@@ -1,6 +1,21 @@
 // Interface icons, drawn for this app. 24 by 24, one colour unless noted.
 const svg = (body, extra = '') => `<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" ${extra}>${body}</svg>`;
 const line = (d, w = 2.4) => svg(`<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
+// The symbols of the move ratings. Each fills the 24 by 24 circle it stands in, with its middle at 12, 12: letters of a
+// font land beside the middle at small sizes. x moves a sign sideways, for two signs in one circle.
+const bang = (x = 12) => `<path d="M${x - 1.9} 5h3.800l-.65 9h-2.500z"/><circle cx="${x}" cy="17.200" r="1.800"/>`;
+const ask = (x = 12, w = 3) => `<path d="M${x - w} 8.900C${x - w} 7.200 ${x - w * .6} 6.200 ${x} 6.200s${w} 1 ${w} 2.600c0 2.500-${w} 2.500-${w} 5.200" fill="none" stroke="currentColor" stroke-width="${w * .9}"/><circle cx="${x}" cy="17.200" r="1.800"/>`;
+const stroke = (d, w) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const sign = (body) => `<svg class="sign" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+export const SIGN = {
+  brilliant: sign(bang(8.9) + bang(15.1)), great: sign(bang()),
+  best: sign('<path d="M12 4.700l2.170 4.700 5.150.640-3.800 3.520.990 5.090L12 16.120l-4.510 2.530.990-5.090-3.800-3.520 5.150-.640z"/>'),
+  excellent: sign('<rect x="5.200" y="10.700" width="3" height="7.800" rx=".8"/><path d="M9.300 11.500l3-5.400c.330-.6.930-.85 1.580-.68 1.200.3 1.850 1.450 1.550 2.630L14.900 10.200h2.700c1.120 0 1.900 1.020 1.640 2.100l-1.100 4.650c-.21.9-1 1.550-1.930 1.550h-4.900c-.8 0-1.500-.25-2.010-.7z"/>'),
+  good: sign(stroke('M6.800 12.300l3.500 3.500 6.900-7.600', 2.8)),
+  book: sign('<path d="M11.400 8.100C9.900 7.100 8 6.700 5.500 6.800v9.400c2.500-.1 4.400.2 5.900 1.200zM12.600 8.100c1.500-1 3.400-1.400 5.900-1.300v9.400c-2.500-.1-4.400.2-5.900 1.200z"/>'),
+  forced: sign(stroke('M6.700 12h10.600M13.100 7.800l4.200 4.200-4.200 4.200', 2.6)),
+  inaccuracy: sign(ask(8.6) + bang(15.9)), mistake: sign(ask()), miss: sign(stroke('M7.900 7.900l8.200 8.200M16.100 7.900l-8.200 8.200', 3)), blunder: sign(ask(8, 2.6) + ask(16, 2.6)),
+};
 export const ICON = {
   // side menu, in colour
   play: svg('<path fill="#efe4cc" d="M7.2 18.2c0-3.2 1.7-4.7 3.6-6.3-1.6.3-2.8 1-3.8 2.2L4 12.6c.9-3 2.6-6 5.6-8L9.8 2l2.8 1.7c4.6.6 7.2 4 7.2 9 0 2.2-.4 3.9-1 5.500z"/><path fill="#e08a4a" d="M5.6 19.400h14.400V22H5.600z"/><circle cx="10.6" cy="7.6" r="1" fill="#2b2926"/>'),

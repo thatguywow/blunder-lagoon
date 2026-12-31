@@ -3,7 +3,7 @@
 // the formula that Lichess publishes (https://lichess.org/page/accuracy).
 import { START, Chess, from, to, isCapture } from './chess.js';
 import { comment, facts, isSacrifice } from './commentary.js';
-import { opening } from './openings.js';
+import { openings } from './openings.js';
 import { bot } from './bots.js';
 
 export const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
@@ -14,12 +14,18 @@ export function winChance(e) { // White's winning chance in percent
   if (e.mate !== undefined) return e.mate > 0 ? 100 : 0;
   return 100 / (1 + Math.exp(-0.00368208 * e.cp));
 }
+// A short checkmate was there for the taking and is gone, although the game is still won.
+export const mateFor = (e, white) => (e.mate && e.mate > 0 === white ? Math.abs(e.mate) : 0);
+export const missedMate = (a, b, white) => mateFor(a, white) > 0 && mateFor(a, white) <= 3 && !b.won && !mateFor(b, white) && (white ? winChance(b) : 100 - winChance(b)) >= 60;
 export function rate(loss) {
   return loss < 2 ? 'excellent' : loss < 5 ? 'good' : loss < 10 ? 'inaccuracy' : loss < 20 ? 'mistake' : 'blunder';
 }
 
-// The opening reached after n moves. Only games from the normal starting position have one.
-export const named = (game, n = game.moves.length) => ((game.startFen || START) === START ? opening(game.moves.slice(0, n).map((x) => x.san)) : { ply: 0, name: '' });
+// What the opening tables say about each move. Only games from the normal starting position have an opening.
+const theory = (game) => ((game.startFen || START) === START ? openings(game.moves.map((x) => x.san)) : []);
+export const named = (game) => theory(game).at(-1)?.name || '';
+// After which move the opening got which name: [[1, "King's Pawn Game"], [4, 'Ruy Lopez'], ...].
+export const namesOf = (game) => theory(game).map((x, i) => [i + 1, x.name]).filter(([, n], i, all) => n && n !== all[i - 1]?.[1]);
 const men = (fen) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
 
 // For each comment its number, and the last few comments up to it: they decide what the next one says.
@@ -48,20 +54,22 @@ export class Grader {
     const prev = i && men(fens[i - 1]) !== men(fens[i]) ? game.moves[i - 1].uci : undefined; // only if it captured
     const chanceBefore = own(a), chanceAfter = isTop ? Math.max(own(b), chanceBefore) : own(b);
     const loss = isTop || mates ? 0 : Math.max(0, chanceBefore - chanceAfter);
-    const g = new Chess(fens[i]), move = g.parse(m.uci), book = named(game);
-    const name = (n) => named(game, n).name;
-    const second = a.lines[1] ? own(a.lines[1]) : 0, recapture = prev && isCapture(move) && prev.slice(2, 4) === m.uci.slice(2, 4);
+    const g = new Chess(fens[i]), move = g.parse(m.uci), book = theory(game), here = book[i];
+    const other = a.lines.find((l) => l.uci !== top.uci), second = other ? own(other) : 0, without = isTop ? second : chanceBefore, recapture = prev && isCapture(move) && prev.slice(2, 4) === m.uci.slice(2, 4);
     let cls = isTop || mates ? 'best' : rate(loss);
-    if (a.lines.length === 1 && g.moves().length === 1) cls = 'forced';
-    else if (i < book.ply && loss < 10) cls = 'book';
-    else if (loss < 2 && !mates && chanceAfter >= 45 && second < 97 && isSacrifice(fens[i], m.uci)) cls = 'brilliant';
-    else if (isTop && !mates && !recapture && chanceAfter - second >= 10 && second < 90
+    if (mates) cls = 'best';
+    else if (a.lines.length === 1 && g.moves().length === 1) cls = 'forced';
+    else if (here?.known && loss < (here.taught ? 10 : 5)) cls = 'book'; // a doubtful opening move is told as what it is
+    // A piece is given up, it is the best move or nearly, the position is not bad after it and was not as good as won without it.
+    else if (loss < 2 && chanceAfter >= 45 && (without < 93 || (without < 97 && chanceAfter - without >= 3)) && isSacrifice(fens[i], m.uci)) cls = 'brilliant';
+    // The one move that wins or holds the game. With any other the player would not be clearly better any more. Taking something back or for free is not hard to find.
+    else if (isTop && !recapture && chanceBefore >= 40 && chanceBefore - second >= 10 && second < 70
       && !facts(g, move, 0).some((x) => x.kind === 'win' || x.kind === 'take')) cls = 'great';
-    // The opponent slipped and the chance was not used, but nothing was lost compared with before.
-    else if (loss >= 10 && before?.loss >= 10 && chanceAfter >= 100 - before.chance - 5) cls = 'miss';
+    // The opponent went wrong and gave a winning chance. It is gone now, but nothing else was lost.
+    else if (missedMate(a, b, white) || (loss >= 10 && before?.loss >= 10 && chanceBefore >= 65 && chanceAfter < 75 && chanceAfter >= Math.max(35, 95 - before.chance))) cls = 'miss';
     const words = comment({ fen: fens[i], move: m.uci, prev, cls, before: a, after: b, chanceBefore, chanceAfter,
       name: game.free ? '' : game.guest ? game.guest.name : game.bot ? bot(game.bot).name : '', said: before ? SAID.get(before) : [],
-      you: game.free ? (white ? 0 : 1) : game.you === 'w' ? 0 : 1, opening: i < book.ply && name(i + 1) !== name(i) ? name(i + 1) : '' });
+      you: game.free ? (white ? 0 : 1) : game.you === 'w' ? 0 : 1, opening: here && here.name !== (book[i - 1]?.name || '') ? here.name : '' });
     return { cls, loss, chance: chanceBefore, ...words, best: { uci: top.uci, san: top.line[0], line: top.line } };
   }
 }

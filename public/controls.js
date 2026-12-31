@@ -92,8 +92,8 @@ $('menuDlg').onclick = (e) => { if (e.target === $('menuDlg')) $('menuDlg').clos
 export function arrange() {
   const small = phone.matches; document.body.toggleAttribute('data-phone', small);
   const title = document.querySelector('.title');
-  if (small) { $('main').prepend(title); document.querySelector('.play').prepend($('chat')); $('prev').after($('moves')); $('flow').prepend($('chips')); }
-  else { document.querySelector('.panel').prepend(title); $('flow').prepend($('chat'), $('chips')); $('flow').append($('moves')); }
+  if (small) { $('main').prepend(title); document.querySelector('.play').prepend($('chat')); $('prev').after($('moves')); $('flow').prepend($('chips'), $('opening')); }
+  else { document.querySelector('.panel').prepend(title); $('flow').prepend($('chat'), $('chips')); $('flow').append($('opening'), $('moves')); }
   set({ drawnPly: null }); if (S) draw();
 }
 phone.addEventListener('change', arrange);

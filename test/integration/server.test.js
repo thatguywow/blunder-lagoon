@@ -41,7 +41,7 @@ test('Stockfish replies by itself and moves are graded', async () => {
   assert.equal((await post('player/move', { move: 'd2d4' })).code, 400); // not their turn
   const v = await until((x) => x.moves.length === 2 && x.evals.every(Boolean));
   assert.equal(v.moves[1].by, 'rival'); assert.equal(v.turn, 'w'); assert.ok(v.best.uci);
-  assert.equal(v.grades[0].cls, 'book'); assert.match(v.grades[0].text, /King's Pawn Opening/);
+  assert.equal(v.grades[0].cls, 'book'); assert.match(v.grades[0].text, /King's Pawn Game/);
 });
 
 test('a blunder is explained and can be practised', async () => {
@@ -222,6 +222,13 @@ test('the same moves by other players are another game, and one game can be seen
   // a game saved by an older version, without its result
   const file = path.join(dir, 'archive', `${one}.json`), old = JSON.parse(fs.readFileSync(file, 'utf8')); old.ended = old.result = { score: '*', reason: 'checkmate' }; delete old.source; fs.writeFileSync(file, JSON.stringify(old)); fs.utimesSync(file, new Date(5000), new Date(5000));
   assert.deepEqual((await row(one)).result, { score: '1-0', reason: 'checkmate' }); assert.equal((await post('player/import', { pgn: by('Tester', 'FinalMate'), me: 'w' })).known, 1);
+});
+test('Stockfish and the rules together find the famous moves, and names follow the moves', async () => {
+  const pgn = '[White "Morphy"]\n[Black "Duke"]\n[Date "1858.11.02"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0';
+  const { ids: [id] } = await post('player/import', { pgn, me: 'w' }); await post('player/open', { id }); const v = await until((x) => x.id === id && x.summary), cls = (n, black = 0) => v.grades[2 * n - 2 + black].cls;
+  assert.deepEqual([cls(1), cls(10), cls(16), cls(16, 1), cls(17)], ['book', 'brilliant', 'brilliant', 'forced', 'best']); assert.ok(['brilliant', 'best'].includes(cls(13))); // so far ahead that a short look decides assert.equal(v.opening, 'Philidor Defence'); assert.deepEqual(v.names, [[1, "King's Pawn Game"], [3, "King's Knight Opening"], [4, 'Philidor Defence']]); assert.ok(v.summary.you.count.brilliant >= 2);
+  assert.ok(v.grades.every((g) => g.best.san)); assert.match(v.grades[18].text, /^A sacrifice that works/);
+  assert.equal((await post('player/games')).games.find((g) => g.id === id).opening, 'Philidor Defence');
 });
 test('settings are kept over a restart and sent with the page', async () => {
   assert.equal((await post('player/settings', { prefs: { evalbar: false, threats: true }, lessons: { 'italian learn': { seen: [0], mem: [] } } })).code, 200);

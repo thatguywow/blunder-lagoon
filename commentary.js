@@ -1,7 +1,7 @@
 // Puts a move into words: what it does, or what is wrong with it. Everything said here is
 // worked out from the position and from Stockfish's lines, never guessed.
 import { Chess, from, to, promo, isCapture, sqName, uci, P, N, B, R, Q, K } from './chess.js';
-import { NAMES, VAL, around, asleep, attacks, colour, flip, hanging, mateInOne, material, passed, pawnsOf, pinBy, rankOf, sqTo, squaresOf, type } from './sight.js';
+import { NAMES, VAL, around, asleep, attacks, colour, flip, hanging, mateInOne, material, passed, pawnsOf, pinBy, rankOf, sqTo, squaresOf, type, winOn } from './sight.js';
 import { RANK, TIME, balance, byRank, chance, drawbacks, missed, worth } from './reasons.js';
 
 // What the side NOT to move would win if it could move now: [{ uci, text }], worst first.
@@ -159,14 +159,22 @@ export function clues(fen, before, you) {
     piece: `Look at your ${NAMES[type(g.board[from(m)])]} on ${sqName(from(m))}.`, sq: sqName(from(m)) };
 }
 
-// A real offer of material: the opponent can win at least two points more than the move took.
+// A real offer of a piece: the opponent can win at least two points more than the move took.
 export function isSacrifice(fen, move) {
-  const g = new Chess(fen), m = g.parse(move), before = flip(g), cap = VAL[type(g.board[to(m)])];
+  const g = new Chess(fen), took = (x) => VAL[type(g.board[to(x)])] + (promo(x) ? VAL[promo(x)] - 1 : 0), m = g.parse(move), t = to(m), cap = took(m), before = flip(g);
   if (g.inCheck()) return false;
-  const had = before ? hanging(before)[0]?.gain || 0 : 0;
-  g.make(m);
-  const top = hanging(g)[0]?.gain || 0;
-  return top - cap >= 2 && top > had;
+  // Pieces, not pawns, and a pawn that has just become a piece was only a pawn.
+  const offer = (x, pos) => hanging(pos).find((h) => type(h.piece) !== P && !(promo(x) && h.sq === to(x))), had = before ? hanging(before).find((h) => type(h.piece) !== P)?.gain || 0 : 0;
+  const open = new Map(hanging(g).map((h) => [h.sq, h.gain])); // what could be taken anyway
+  g.make(m); const give = offer(m, g);
+  const least = cap === 1 && give?.sq === t ? 1 : 2; // a knight for two pawns is one too
+  if (!give || give.gain - cap < least) { g.undo(); return false; }
+  if (give.gain > had && give.gain - cap >= 2) { g.undo(); return true; }
+  // It was attacked already, or little is given: then it only is a sacrifice when more could have been saved, and when taking it does not simply lose as much elsewhere.
+  // What each way of taking it is worth: the piece, less what is taken back there, less what is lost elsewhere because of it.
+  const worth = g.moves().filter((x) => to(x) === give.sq).map((x) => { const value = VAL[type(g.board[give.sq])]; g.make(x); const n = value - winOn(g, give.sq) - (hanging(g).find((h) => h.sq !== give.sq && h.gain > (open.get(h.sq) || 0))?.gain || 0); g.undo(); return n; }); g.undo();
+  if (Math.max(0, ...worth) - cap < least) return false;
+  return g.moves().some((x) => { const won = took(x); g.make(x); const lost = offer(x, g)?.gain || 0; g.undo(); return lost - won <= give.gain - cap - least; });
 }
 
 // The first way to put something that was not said lately, or the first one of all.

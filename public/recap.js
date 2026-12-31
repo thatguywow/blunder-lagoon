@@ -79,7 +79,7 @@ $('graph').addEventListener('pointermove', (e) => {
   const i = graphPly(e), t = $('tip'), g = S.grades[i - 1], v = S.evals[i], c = $('gcur');
   c?.setAttribute('x1', gx(i)); c?.setAttribute('x2', gx(i)); c?.setAttribute('visibility', 'visible');
   t.innerHTML = `${g ? icon(g.cls) : ''}<span></span>`; t.lastChild.textContent = (i ? `${moveNo(i - 1)} ${S.moves[i - 1].san}${g ? `, ${CLASS[g.cls][4].toLowerCase()}` : ''}` : 'Start') + (v ? `, ${sideLabel(v)}` : '');
-  t.hidden = false; t.style.left = Math.max(0, Math.min(GW - t.offsetWidth, gx(i) - t.offsetWidth / 2)) + 'px';
+  t.hidden = false; t.style.left = Math.round(Math.max(0, Math.min(GW - t.offsetWidth, gx(i) - t.offsetWidth / 2))) + 'px'; // on a whole pixel, so that nothing is blurred
 });
 $('graph').addEventListener('pointerleave', () => { $('tip').hidden = true; $('gcur')?.setAttribute('visibility', 'hidden'); });
 $('graph').addEventListener('click', (e) => { if (S) { set({ review: 'walk', retry: null }); go(graphPly(e)); } });

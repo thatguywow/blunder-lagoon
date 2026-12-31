@@ -19,7 +19,7 @@ export function met(game) {
     }
     g.make(m); if (mine && end === 'you') mate = NAMES[piece];
   }
-  return { bot: game.bot, end, whole: game.startFen === START, forks, mate: game.result.reason === 'checkmate' && end === 'you' ? mate : '', opening: named(game).name };
+  return { bot: game.bot, end, whole: game.startFen === START, forks, mate: game.result.reason === 'checkmate' && end === 'you' ? mate : '', opening: named(game) };
 }
 // The games against one bot, newest first, as one memory. run counts wins in a row: the player's
 // above zero, the bot's below. prize: a whole game was won, which earns the keepsake. fresh is true right after the last game, for a rematch.

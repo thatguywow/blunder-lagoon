@@ -49,7 +49,7 @@ export function draw() {
   drawBoard(); drawPromo(); drawSides(); drawClocks(); drawTitle();
   if (preview() || L || D) { $('over').hidden = true; if (L) drawLesson(); else if (D) drawDrill(); return; }
   drawChat(); drawCoach(); drawEngine(); drawReview(); drawMoves(); drawActs(); drawOver();
-  $('opening').textContent = S.opening || (S.moves.length ? 'Moves' : 'Starting position');
+  const name = openingNow(); $('opening').textContent = name || (S.moves.length ? 'Moves' : 'Starting position'); $('opening').toggleAttribute('data-none', !name);
 }
 export function applyPrefs() {
   boardEl.dataset.theme = prefs.theme;
@@ -64,7 +64,9 @@ export function setPref(name, value) {
   if (name === 'chat' && S) { talk.typing = false; clearTimeout(talk.timer); talk.text = value ? speak(rival(), 'fill', talk) : ''; talk.mine = ''; }
   $('coach').dataset.key = ''; draw();
 }
+const openingNow = () => S?.names?.findLast(([n]) => n <= ply())?.[1] || ''; // of the position on the board, also when looking back
 function drawTitle() {
+  $('titleName').textContent = screen === 'game' && !review ? openingNow() : ''; // on a phone the list of moves has no room for it
   const [i, words] = { bots: ['play', 'Play bots'], options: ['play', 'Play bots'], practice: ['practice', 'Practise'], drill: ['practice', 'Practise'], games: ['analysis', 'Game analysis'], stats: ['stats', 'Your stats'], openings: ['openings', 'Openings'], lesson: ['openings', L ? lessonOf(L.id).name : ''], settings: ['settings', 'Settings'], game: review ? ['analysis', 'Game review'] : S?.free ? ['analysis', 'Analysis board'] : ['play', `You against ${S ? rival().name : 'a bot'}`] }[screen];
   const h = $('title'); if (h.dataset.key !== words) { h.dataset.key = words; h.innerHTML = ICON[i] + '<span></span>'; h.lastChild.textContent = words; }
   $('titleBack').hidden = !(['options', 'lesson', 'drill'].includes(screen) || (screen === 'game' && (review || S?.free || phone.matches)) || (MENU.includes(screen) && from));
