@@ -51,7 +51,7 @@ export const FILL = {
     list.innerHTML = GROUPS.map((g) => `<section class="group"><h3>${g.name} <small>${range(g.id)}</small></h3><p>${g.note}</p><div class="bots">${BOTS.filter((b) => b.group === g.id).map((b) => `<button data-bot="${b.id}">${portrait(b)}${b.name}<small>${b.rating}</small></button>`).join('')}</div></section>`).join('');
     list.onclick = (e) => { const b = e.target.closest('[data-bot]'); if (!b) return; if (opt.bot === b.dataset.bot && e.detail > 1) return $('startGame').click(); opt.bot = b.dataset.bot; keep(); pick(); draw(); };
     drawColours(); showTimes(false); pick(); list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
-    await loadGames(); pick(); const beaten = new Set(Object.keys(pasts).filter((id) => pasts[id].won));
+    await loadGames(); pick(); const beaten = new Set(Object.keys(pasts).filter((id) => pasts[id].prize));
     list.querySelectorAll('[data-bot]').forEach((b) => { if (beaten.has(b.dataset.bot) && !b.querySelector('.beat')) b.append(el(`<span class="beat" title="You have beaten ${botOf(b.dataset.bot).name}">${ICON.cup}</span>`)); });
   },
   options() {
@@ -93,17 +93,21 @@ export const FILL = {
     drawPractice(body);
   },
   async stats() {
-    const list = (await loadGames()).filter((g) => g.result), body = $('statsBody'), n = (k, l = list) => l.filter((g) => wonBy(g) === k).length;
-    if (!list.length) return body.replaceChildren(empty('stats', 'Finish a game to start your record.', 'Play a game', () => open('bots')));
-    const acc = list.filter((g) => g.accuracy?.[0] != null).map((g) => g.accuracy[0]), best = BOTS.findLast((b) => list.some((g) => g.bot === b.id && wonBy(g) === 'won')), guests = list.filter((g) => g.guest);
-    const rated = list.filter((g) => wonBy(g) && !g.own && !g.guest && !g.free && BOTS.some((b) => b.id === g.bot)).map((g) => ({ rating: botOf(g.bot).rating, score: { won: 1, draw: .5, lost: 0 }[wonBy(g)] })), level = levelFrom(rated);
-    const share = [['won', '#81b64c', 'won'], ['draw', '#a5a29d', 'drawn'], ['lost', '#d0574a', 'lost']];
+    // Only whole games that were finished count. A checkmate in one from a set position says nothing about a player.
+    const all = (await loadGames()).filter((g) => g.result && !g.free), list = all.filter((g) => wonBy(g) && !g.own), body = $('statsBody'), n = (k, l = list) => l.filter((g) => wonBy(g) === k).length;
+    if (!all.length) return body.replaceChildren(empty('stats', 'Finish a game to start your record.', 'Play a game', () => open('bots')));
+    const acc = list.filter((g) => g.accuracy?.[0] != null).map((g) => g.accuracy[0]), best = BOTS.findLast((b) => list.some((g) => g.bot === b.id && wonBy(g) === 'won')), guests = list.filter((g) => g.guest), set2 = all.filter((g) => wonBy(g) && g.own), open2 = all.filter((g) => !wonBy(g)).length;
+    const rated = list.filter((g) => !g.guest && BOTS.some((b) => b.id === g.bot)).map((g) => ({ rating: botOf(g.bot).rating, score: { won: 1, draw: .5, lost: 0 }[wonBy(g)] })), level = levelFrom(rated);
+    const share = [['won', '#81b64c', 'won'], ['draw', '#a5a29d', 'drawn'], ['lost', '#d0574a', 'lost']], games = (k) => `${k} ${k === 1 ? 'game' : 'games'}`;
+    const card = (face, name, l) => `<div class="card">${face}<span><strong>${name}</strong><small>${games(l.length)}</small></span><span>${n('won', l)} won, ${n('draw', l)} drawn, ${n('lost', l)} lost</span></div>`;
     body.innerHTML = `<div class="nums"><div><b>${list.length}</b><span>${list.length === 1 ? 'game' : 'games'}</span></div><div><b>${acc.length ? pct(acc.reduce((a, b) => a + b, 0) / acc.length) : '–'}</b><span>average accuracy</span></div><div><b>${best ? best.rating : '–'}</b><span>${best ? `best win, ${best.name}` : 'no bot beaten yet'}</span></div></div>
       <div class="share">${share.map(([k, c]) => (n(k) ? `<i style="flex:${n(k)};background:${c}"></i>` : '')).join('')}</div><div class="keys">${share.map(([k, c, w]) => `<span style="--c:${c}">${n(k)} ${w}</span>`).join('')}</div>`
+      + (set2.length || open2 ? `<p class="level">Not counted here: ${[set2.length && `${games(set2.length)} from a set position`, open2 && `${open2} unfinished`].filter(Boolean).join(' and ')}.</p>` : '')
       + (rated.length ? `<p class="level">${level ? `<strong>Your level here: about ${level.rating}</strong> Give or take ${level.give}, from your last ${level.games} games against bots.` : '<strong>Your level here: not known yet</strong> Play five or more whole games against bots of about your strength.'}</p>` : '')
       + `<h3>Keepsakes <small>${BOTS.filter((b) => pasts[b.id]?.prize).length} of ${BOTS.length}</small></h3><div class="shelf">${BOTS.map((b) => (pasts[b.id]?.prize ? `<div title="${cap(b.gift[1])}">${gift(b.gift[0])}<span>${b.name}</span></div>` : `<div class="no" title="Beat ${b.name} in a whole game to get this">${gift(b.gift[0])}<span>${b.name}</span></div>`)).join('')}</div>`
-      + `<h3>By opponent</h3>` + [...BOTS, COACH].filter((b) => list.some((g) => g.bot === b.id)).reverse().map((b) => { const l = list.filter((g) => g.bot === b.id); return `<div class="card">${portrait(b)}<span><strong>${b.name} <small>${b.rating || ''}</small></strong><small>${l.length} ${l.length === 1 ? 'game' : 'games'}</small></span><span>${n('won', l)} won, ${n('draw', l)} drawn, ${n('lost', l)} lost</span></div>`; }).join('')
-      + (guests.length ? `<div class="card">${portrait({ guest: true, name: 'Imported' })}<span><strong>Imported games</strong><small>${guests.length} ${guests.length === 1 ? 'game' : 'games'}</small></span><span>${n('won', guests)} won, ${n('draw', guests)} drawn, ${n('lost', guests)} lost</span></div>` : '');
+      + (all.some(wonBy) ? '<h3>By opponent</h3>' : '') + [...BOTS, COACH].map((b) => [b, list.filter((g) => g.bot === b.id)]).filter(([, l]) => l.length).reverse().map(([b, l]) => card(portrait(b), `${b.name} <small>${b.rating || ''}</small>`, l)).join('')
+      + (guests.length ? card(portrait({ guest: true, name: 'Imported' }), 'Imported games', guests) : '')
+      + (set2.length ? card(`<span class="av board">${ICON.board}</span>`, 'Set positions', set2) : '');
   },
   settings() {
     const set = (name, ...kids) => { const s = el(`<section class="set"><h3>${name}</h3></section>`); s.append(...kids); return s; };

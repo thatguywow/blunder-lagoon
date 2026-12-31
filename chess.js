@@ -73,7 +73,7 @@ export class Chess {
     this.ep = -1;
     if (/^[a-h][36]$/.test(ep)) {
       const s = sqIndex(ep), d = this.turn ? 16 : -16;
-      if (this.epUseful(s, this.turn) && !b[s] && b[s + d] === P + 8 * (this.turn ^ 1)) this.ep = s;
+      if (!b[s] && b[s + d] === P + 8 * (this.turn ^ 1) && this.epUseful(s, this.turn)) this.ep = s;
     }
     this.half = Number(half) || 0;
     this.full = Number(full) || 1;
@@ -94,10 +94,17 @@ export class Chess {
     return p;
   }
 
-  // Only record an en passant square that a pawn of `side` stands ready to use.
+  // An en passant square is only recorded when a pawn of `side` may really take there. A pawn that is pinned
+  // may not, and then the position is the same with or without the square (FIDE 9.2.3).
   epUseful(s, side) {
-    const pawn = P + 8 * side, back = side ? 16 : -16;
-    return [s + back - 1, s + back + 1].some((x) => !(x & 0x88) && this.board[x] === pawn);
+    const b = this.board, pawn = P + 8 * side, gone = s + (side ? 16 : -16), taken = b[gone];
+    return [gone - 1, gone + 1].some((x) => {
+      if (x & 0x88 || b[x] !== pawn) return false;
+      b[x] = b[gone] = 0; b[s] = pawn;
+      const safe = !this.attacked(this.kings[side], side ^ 1);
+      b[x] = pawn; b[gone] = taken; b[s] = 0;
+      return safe;
+    });
   }
 
   fen() {
@@ -241,7 +248,7 @@ export class Chess {
       if (t === P || t === R || t === Q) return false;
       if (t === N || t === B) minors.push([t, (s + (s >> 4)) & 1]);
     }
-    return minors.length < 2 || (minors.every(([t]) => t === B) && minors[0][1] === minors[1][1]);
+    return minors.length < 2 || minors.every(([t, colour]) => t === B && colour === minors[0][1]); // bishops that all stand on one colour
   }
 
   // null while the game goes on, else { score, reason }.

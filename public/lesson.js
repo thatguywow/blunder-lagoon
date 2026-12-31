@@ -5,6 +5,8 @@ import { describe } from './commentary.js';
 import { portrait } from './faces.js';
 import { ICON } from './icons.js';
 import { LESSONS, SECTIONS, bookMoves, course, lesson as lessonOf, levelName } from './lessons.js';
+import { MEET, vary } from './lessons-words.js';
+import { search } from './lessons-find.js';
 import { $, ARROW, el } from './basics.js';
 import { keep, prefs, progress } from './settings.js';
 import { G, L, S, drag, myTurn, set } from './state.js';
@@ -82,15 +84,16 @@ export function lessonHint() { if (L.stage !== 'recall' || !myTurn()) return; L.
 const wanted = () => (L && ['learn', 'recall'].includes(L.stage) && S.turn === S.you && L.i < lineNow().moves.length ? uci(new Chess(S.fens.at(-1)).parse(lineNow().moves[L.i])) : null);
 export function lessonArrows() { const w = wanted(); return w && (L.stage === 'learn' || L.hint > 1) ? [[w.slice(0, 2), w.slice(2, 4), ARROW.best, .9]] : []; }
 export function lessonMarks() { const w = L && L.stage === 'recall' && L.hint === 1 && wanted(); return w ? [w.slice(0, 2)] : []; }
-// Why the move at index i of this line is played: the lesson's own words, or what the position shows.
-function why(i) {
-  const c = course(L.id, L.mode), { moves } = c.lines[L.line], said = c.note(moves.slice(0, i + 1)); if (said) return said;
-  const g = new Chess(START); let prev; for (let k = 0; k < i; k++) { const x = g.parse(moves[k]); prev = moves[k].includes('x') ? uci(x) : undefined; g.make(x); }
-  return describe(g.fen(), uci(g.parse(moves[i])), c.side === 'w' ? 0 : 1, prev).replace(/'/g, '’');
+// Why the last of these moves is played: the lesson's own words, or what the position shows.
+function whyMove(c, moves) {
+  const said = c.note(moves); if (said) return said;
+  const g = new Chess(START), last = moves.length - 1; let prev; for (let k = 0; k < last; k++) { const x = g.parse(moves[k]); prev = moves[k].includes('x') ? uci(x) : undefined; g.make(x); }
+  return vary(describe(g.fen(), uci(g.parse(moves[last])), c.side === 'w' ? 0 : 1, prev), moves.join()).replace(/'/g, '’');
 }
+const why = (i) => whyMove(course(L.id, L.mode), lineNow().moves.slice(0, i + 1));
 function lessonWords() { // { head, text: [html-free paragraphs], mood }
   const o = lessonOf(L.id), c = course(L.id, L.mode), l = lineNow(), n = c.lines.length, us = c.side === 'w' ? 'White' : 'Black';
-  if (L.stage === 'intro') return L.mode === 'learn' ? { head: `You play ${us}`, text: [o.about], ideas: o.ideas } : { head: `Meeting it as ${us}`, text: [`Now you sit on the other side. I show you a sound way to answer the ${o.name}, line by line.`], ideas: [] };
+  if (L.stage === 'intro') return L.mode === 'learn' ? { head: `You play ${us}`, text: [o.about], ideas: o.ideas } : { head: `Meeting it as ${us}`, text: [MEET[o.id]], ideas: [] };
   if (L.stage === 'end') {
     const d = done(L.id, L.mode), all = d.seen.length >= n;
     return { head: L.was === 'recall' ? (L.clean ? 'All from memory!' : 'You got there') : 'Line complete', mood: 'joy', text: [l.next, ...(L.was === 'recall' && !L.clean ? ['You needed a little help. Try it once more to make it stick.'] : all && L.was === 'learn' ? [L.mode === 'learn' ? 'You have seen every line of this opening. Play it against me, or learn how to defend against it.' : 'You have seen every line. Now try it against me.'] : [])] };
@@ -117,7 +120,8 @@ export function drawLesson() {
   const key = JSON.stringify([L.stage, L.line, L.i, w, d, L.hint]); if ($('lessonSay').dataset.key === key) return;
   const fresh = $('lessonSay').dataset.text !== w.text.join(); $('lessonSay').dataset.key = key; $('lessonSay').dataset.text = w.text.join();
   const say2 = $('lessonSay'); say2.replaceChildren(el('<h2></h2>'), ...w.text.filter(Boolean).map((t, i) => { const p = document.createElement('p'); p.textContent = t; if (w.last && i === w.text.length - 1) p.className = 'now'; return p; })); say2.firstChild.textContent = w.head;
-  if (fresh) { say2.style.animation = 'none'; void say2.offsetWidth; say2.style.animation = ''; face2.firstChild.toggleAttribute('data-talking', true); clearTimeout(L.mouth); L.mouth = setTimeout(() => face2.firstChild?.removeAttribute('data-talking'), Math.min(2200, 300 + w.text.join('').length * 16)); if (prefs.voice && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(speakable(w.text.join(' ')))); } }
+  if (fresh) { document.querySelector('[data-name=lesson] .flow').scrollTop = 0; // new words start at the top, also when a button further down was pressed
+    say2.style.animation = 'none'; void say2.offsetWidth; say2.style.animation = ''; face2.firstChild.toggleAttribute('data-talking', true); clearTimeout(L.mouth); L.mouth = setTimeout(() => face2.firstChild?.removeAttribute('data-talking'), Math.min(2200, 300 + w.text.join('').length * 16)); if (prefs.voice && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(speakable(w.text.join(' ')))); } }
   const btn = (words, fn, cls = 'btn', i = '') => { const b = el(`<button class="${cls}">${i && ICON[i]}<span></span></button>`); b.lastChild.textContent = words; b.onclick = fn; return b; };
   const total = lineNow().moves.length, running = ['learn', 'recall'].includes(L.stage), all = d.seen.length >= c.lines.length;
   $('lessonBar').hidden = L.stage === 'intro'; $('lessonBar').firstChild.style.width = `${(100 * (L.stage === 'end' ? total : L.i)) / total}%`;
@@ -135,21 +139,24 @@ export function drawLesson() {
   const sheet = running || L.stage === 'end' ? [el('<h3>Moves so far</h3>'), (() => { const p = el('<p class="sheet"></p>'); p.textContent = numberedLine(START, S.moves.map((m) => m.san)) || 'None yet'; return p; })()] : [];
   $('lessonMore').replaceChildren(...sheet, ...ideas, el(`<h3>${L.mode === 'learn' ? `Lines, you play ${us === 'w' ? 'White' : 'Black'}` : `Defence lines, you play ${us === 'w' ? 'White' : 'Black'}`}</h3>`), lines);
 }
+const soft = (name) => name.replace(/(Hyper|Konstantino|Counter|Frankenstein-|Weiden)(?=[a-zA-Z])/g, '$1\u00ad'); // where a long name may break on a narrow card
 export function fillOpenings() {
   $('openTalk').innerHTML = `${portrait(COACH)}<div class="say">Pick an opening. I show you every move and tell you why we play it.</div>`;
   const list = $('openList'), find = $('openFind');
-  const kinds = { all: ['All', () => true], crowd: ['Crowd favourites', (o) => o.section === 'crowd'], w: ['As White', (o) => o.side === 'w'], b: ['As Black', (o) => o.side === 'b'], easy: ['Easy', (o) => o.level === 1], gambit: ['Gambits', (o) => o.gambit] };
+  const kinds = { all: ['All', () => true], crowd: ['Crowd favourites', (o) => o.section === 'crowd'], w: ['As White', (o) => o.side === 'w'], b: ['As Black', (o) => o.side === 'b'], easy: ['Easy', (o) => o.level === 1], gambit: ['Gambits', (o) => o.gambit], rare: ['Offbeat', (o) => o.section === 'rare'] };
   if (!kinds[prefs.openings]) prefs.openings = 'all';
   $('openKinds').replaceChildren(...Object.entries(kinds).map(([k, [words]]) => { const b = el(`<button class="${prefs.openings === k ? 'on' : ''}" aria-pressed="${prefs.openings === k}">${words}</button>`); b.onclick = () => { prefs.openings = k; keep(); fillOpenings(); list.scrollTop = 0; }; return b; }));
   const fill = () => {
-    const q = find.value.trim().toLowerCase(), hit = (o) => !q || o.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) || ['learn', 'defend'].some((m) => course(o.id, m)?.lines.some((l) => l.name.toLowerCase().includes(q)));
-    const groups = SECTIONS.map((s) => [s, LESSONS.filter((o) => o.section === s.id && kinds[prefs.openings][1](o) && hit(o))]).filter(([, l]) => l.length);
+    // Lessons found by their own name or lines come first, then those that hold a variation of that name.
+    const found = search(find.value), here = LESSONS.filter((o) => kinds[prefs.openings][1](o) && found(o) !== null), own = (o) => found(o) === '';
+    const groups = [...SECTIONS.map((s) => [s, here.filter((o) => o.section === s.id && own(o))]), [{ name: 'Among the variations', note: 'These lessons teach the opening it belongs to' }, here.filter((o) => !own(o))]].filter(([, l]) => l.length);
     list.replaceChildren(...(groups.length ? groups.map(([s, l]) => {
       const sec = el(`<section class="group"><h3>${s.name}</h3><p>${s.note}</p><div class="boards"></div></section>`);
       sec.lastChild.append(...l.map((o) => {
         const g = new Chess(START); let last; for (const m of keyMoves(o)) { const x = g.parse(m); last = uci(x); g.make(x); }
         const parts = ['learn', 'defend'].filter((m) => o[m]), total = parts.reduce((n, m) => n + course(o.id, m).lines.length, 0), seen = parts.reduce((n, m) => n + done(o.id, m).seen.length, 0);
-        const b = el(`<button data-open="${o.id}">${mini(g.fen(), o.side === 'b', last)}<div>${o.name}</div><small>${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}</small><span class="prog"><b style="width:${(100 * seen) / total}%"></b></span></button>`);
+        const other = found(o);
+        const b = el(`<button data-open="${o.id}">${mini(g.fen(), o.side === 'b', last)}<div>${soft(o.name)}</div><small>${other ? `${other[0].split(': ').at(-1)}${other.length > 1 ? ` and ${other.length - 1} more` : ''}` : `${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}`}</small><span class="prog"><b style="width:${(100 * seen) / total}%"></b></span></button>`);
         b.onclick = () => openLesson(o.id, 'learn'); return b;
       }));
       return sec;
@@ -164,15 +171,16 @@ function lessonLine() { // the lesson line this game followed longest
 }
 export function coachHelp(kind) {
   const book = coachBook(), c = course(S.lesson.id, S.lesson.mode);
-  if (kind === 'remind' && book.length) { const why2 = c.note([...S.moves.map((m) => m.san), book[0]]); return `The lesson move is ${book[0]}. ${why2}`.trim(); }
+  if (kind === 'remind' && book.length) return `The lesson move is ${book[0]}. ${whyMove(c, [...S.moves.map((m) => m.san), book[0]])}`.trim();
   return lessonLine()[1].next;
 }
+const RIGHT = ['That is the lesson move. What comes next?', 'Right. And now?', 'Just as we practised. Your move.', 'Well remembered. Go on.', 'Good. Think of the plan, then move.', 'Exactly. You know this one.', 'That is it. Look at my move and answer it.'];
 export function coachNudge() { // true when the coach had something to say about the lesson
   const n = S.moves.length; if (S.turn !== S.you || !n) return false;
   const key = `${S.id} ${n}`; if (talk.nudged === key) return true;
   const { id, mode } = S.lesson, sans = S.moves.map((m) => m.san), mine = S.moves.findLastIndex((m) => m.by === 'you'), before = mine >= 0 ? bookMoves(id, mode, sans.slice(0, mine)) : [];
   if (before.length && !before.includes(sans[mine])) { talk.nudged = key; talk.mood = 'flat'; sayText(`In the lesson we played ${before[0]} here. Now you are on your own, so use the ideas.`); return true; }
-  if (coachBook().length) { talk.nudged = key; talk.mood = 'happy'; if (mine >= 0) sayText(['That is the lesson move. What comes next?', 'Right. And now?', 'Just as we practised. Your move.'][n % 3]); return true; }
+  if (coachBook().length) { talk.nudged = key; talk.mood = 'happy'; if (mine >= 0) sayText(RIGHT[(n >> 1) % RIGHT.length]); return true; }
   if (mine >= 0 && before.includes(sans[mine])) { talk.nudged = key; talk.mood = 'joy'; sayText(`That was the lesson, and you knew it. ${lessonLine()[1].next}`); return true; }
   if (mine >= 0 && n > 1 && bookMoves(id, mode, sans.slice(0, n - 1)).length) { talk.nudged = key; return true; }
   return false;

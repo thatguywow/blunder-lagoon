@@ -40,7 +40,7 @@ export function drawPractice(body) {
     if (!list.length) { sec.append(el(`<p class="none">${none}</p>`)); return sec; }
     const grid2 = el('<div class="boards"></div>'), most2 = wide[part] ? list.length : 24;
     grid2.append(...list.slice(0, most2).map((x) => {
-      const c = el(`<div class="spot"><button class="pickspot">${mini(x.fen, x.you === 'b', x.last)}<div>${icon(x.cls)}${CLASS[x.cls][4]}</div><small>${spotNo(x)}<br>${part === 'done' ? `Solved ${x.solved.helped ? 'with a clue' : x.solved.tries > 1 ? `in ${x.solved.tries} tries` : 'at once'}` : 'against '}</small></button><button class="bare binspot" title="Delete this position" aria-label="Delete this position">${ICON.trash}</button></div>`);
+      const c = el(`<div class="spot"><button class="pickspot">${mini(x.fen, x.you === 'b', x.last)}<div>${icon(x.cls)}${CLASS[x.cls][4]}</div><small>${spotNo(x)}<br>${part === 'done' ? `Solved ${[x.solved.helped && 'with a clue', x.solved.tries > 1 && `in ${x.solved.tries} tries`].filter(Boolean).join(', ') || 'at once'}` : 'against '}</small></button><button class="bare binspot" title="Delete this position" aria-label="Delete this position">${ICON.trash}</button></div>`);
       if (part === 'todo') c.querySelector('small').append(playerOf(x).name);
       c.firstChild.onclick = () => startDrill([x]); c.lastChild.onclick = () => dropSpots([x], name.toLowerCase(), false, c); return c;
     }));

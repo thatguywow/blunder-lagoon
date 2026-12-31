@@ -208,6 +208,21 @@ test('games from other sites are imported once, reviewed, and cannot go on', asy
   assert.equal((await post('player/takeback')).code, 400);
   assert.match((await post('player/import', { pgn: 'nothing here', me: 'w' })).error, /could not be read|no game/);
 });
+test('the same moves by other players are another game, and one game can be seen from both sides', async () => {
+  const mate = '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#', by = (w, b, more = '') => `[White "${w}"]\n[Black "${b}"]\n${more}\n${mate}`, row = async (id) => (await post('player/games')).games.find((g) => g.id === id);
+  const [one] = (await post('player/import', { pgn: by('Tester', 'FinalMate'), me: 'w' })).ids; assert.deepEqual((await row(one)).result, { score: '1-0', reason: 'checkmate' });
+  const two = await post('player/import', { pgn: by('WhiteQA', 'BlackQA', '[Result "1-0"]\n'), me: 'b' }); assert.deepEqual([two.ids.length, two.known], [1, 0]);
+  await post('player/open', { id: two.ids[0] }); let v = await until((x) => x.id === two.ids[0] && x.summary);
+  assert.deepEqual([v.you, v.guest.name, v.summary.you.count.blunder, v.result.score], ['b', 'WhiteQA', 1, '1-0']);
+  // from White's side: the same saved game, turned around, also on the board
+  const again = await post('player/import', { pgn: by('WhiteQA', 'BlackQA', '[Result "1-0"]\n'), me: 'WhiteQA' }); assert.deepEqual([again.ids.length, again.same, again.turned], [0, two.ids, 1]);
+  v = await until((x) => x.id === two.ids[0] && x.you === 'w' && x.summary); assert.deepEqual([v.guest.name, v.summary.rival.count.blunder, v.moves[0].by], ['BlackQA', 1, 'you']);
+  const kept = await row(two.ids[0]); assert.deepEqual([kept.you, kept.guest.name], ['w', 'BlackQA']);
+  assert.equal((await post('player/import', { pgn: by('WhiteQA', 'BlackQA', '[Result "1-0"]\n'), me: 'w' })).turned, 0);
+  // a game saved by an older version, without its result
+  const file = path.join(dir, 'archive', `${one}.json`), old = JSON.parse(fs.readFileSync(file, 'utf8')); old.ended = old.result = { score: '*', reason: 'checkmate' }; delete old.source; fs.writeFileSync(file, JSON.stringify(old)); fs.utimesSync(file, new Date(5000), new Date(5000));
+  assert.deepEqual((await row(one)).result, { score: '1-0', reason: 'checkmate' }); assert.equal((await post('player/import', { pgn: by('Tester', 'FinalMate'), me: 'w' })).known, 1);
+});
 test('settings are kept over a restart and sent with the page', async () => {
   assert.equal((await post('player/settings', { prefs: { evalbar: false, threats: true }, lessons: { 'italian learn': { seen: [0], mem: [] } } })).code, 200);
   await post('player/settings', { prefs: { name: '</script>' } });

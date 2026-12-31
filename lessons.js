@@ -6,6 +6,10 @@
 // same share their notes, so a note is written once. Within one set, the student has exactly one
 // move in each position. `npm test` checks that, and tools/check-lessons.js asks Stockfish.
 import { MORE } from './lessons-more.js';
+import { BLACK } from './lessons-black.js';
+import { RARE } from './lessons-rare.js';
+import { WHITE } from './lessons-white.js';
+import { COMMON } from './lessons-words.js';
 
 export const SECTIONS = [
   { id: 'e4', name: 'White, starting with e4', note: 'Open games with quick attacks' },
@@ -13,6 +17,7 @@ export const SECTIONS = [
   { id: 'be4', name: 'Black against e4', note: 'What to answer to the most common first move' },
   { id: 'bd4', name: 'Black against d4', note: 'Setups against the queen’s pawn' },
   { id: 'crowd', name: 'Crowd favourites', note: 'Made popular by players online. Great fun, and some are risky' },
+  { id: 'rare', name: 'Offbeat openings', note: 'Odd first moves that hardly anyone knows. Good for a surprise' },
 ];
 const LEVEL = ['', 'Easy', 'Medium', 'Hard'];
 export const levelName = (o) => LEVEL[o.level];
@@ -80,7 +85,7 @@ export const LESSONS = [
       ['Three Knights with Bc5', 'e4 e5 Nf3 Nc6 Nc3 Bc5 {A natural move with a flaw.} Nxe5 {A short tactic. You give the knight for a moment.} Nxe5 d4 {The fork wins the piece back, because the pawn attacks the bishop and the knight.} Bd6 dxe5 Bxe5 Bd3 {You have the freer game.}', 'Castle and push f4. It gains time against the bishop on e5.'],
     ],
     defend: [
-      ['Copy safely', 'e4 e5 Nf3 Nc6 Nc3 Nf6 {Develop and attack e4.} Bb5 Bb4 {Answer the pin with a pin.} O-O O-O d3 d6 {Protect e5 and free the bishop on c8.} Bg5 Bxc3 {Stop copying here. Otherwise Nd5 hurts.} bxc3 Qe7 {Guard f6 again and prepare to bring the knight to e6.}', 'Play Nd8 and Ne6 to challenge the bishop on g5. That is the classic plan.'],
+      ['Copy safely', 'e4 e5 Nf3 Nc6 Nc3 Nf6 {Develop and attack e4.} Bb5 Bb4 {Answer in kind: your bishop looks at the other knight.} O-O O-O d3 d6 {Protect e5 and free the bishop on c8.} Bg5 Bxc3 {Stop copying here. Otherwise Nd5 hurts.} bxc3 Qe7 {Guard f6 again and prepare to bring the knight to e6.}', 'Play Nd8 and Ne6 to challenge the bishop on g5. That is the classic plan.'],
       ['Scotch Four Knights', 'e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4 Bb4 {Pin the knight that guards e4.} Nxc6 bxc6 Bd3 d5 {Break in the centre before White settles.} exd5 cxd5 O-O O-O Bg5 c6 {Support d5 firmly.}', 'You are equal. Put a rook on b8 or e8 and develop the bishop.'],
       ['Italian Four Knights', 'e4 e5 Nf3 Nc6 Nc3 Nf6 Bc4 Nxe4 {A small trick worth knowing. You get the piece back.} Nxe4 d5 {The fork. The pawn attacks the bishop and the knight.} Bd3 dxe4 Bxe4 Bd6', 'You have a pawn in the centre and easy development. Castle next.'],
     ] },
@@ -250,7 +255,9 @@ export const LESSONS = [
       ['Bc4 first, then Qf3', 'e4 e5 Bc4 Nf6 {Develop and attack e4. It also takes h5 from the queen.} Qf3 {Aims at f7, but the knight blocks.} Nc6 {Look at d4, where the knight would hit the queen.} Ne2 Bc5 {Develop and aim at f2.} d3 d6 O-O Bg4 {Win time against the queen.}', 'Castle. The white queen came out early and became a target.'],
       ['White insists with g4', 'e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6 g4 {White wants to chase the knight away from f6.} Nd4 {Counterattack: the knight hits the queen and c2.} Qd1 d5 {Open the centre while White has nothing developed.}', 'White’s kingside is full of holes. Develop with tempo and open lines.'],
     ],
-    defend: null },
+    defend: [
+      ['If you like to try it', 'e4 e5 Qh5 Nc6 {Now you sit on the other side. This is what your opponent wants.} Bc4 g6 Qf3 {Threaten mate again.} Nf6 Ne2 {When Black has seen it, play normal moves.} Bg7 Nbc3 {Guard e4.} d6 d3 Bg4 Qe3 {Step out of the attack.}', 'Castle. You have an even game. See the Wayward Queen Attack for the traps.'],
+    ] },
   { id: 'petrov', name: 'Petrov Defence', side: 'b', section: 'be4', level: 1,
     about: 'Instead of defending e5, you attack e4. The result is open, balanced and easy to learn.',
     ideas: ['Answer an attack with an attack.', 'Never take on e4 too early: play d6 first.', 'Develop quickly in the open position.'],
@@ -469,7 +476,7 @@ export const LESSONS = [
       ['Accept and castle by hand', 'd4 Nf6 c4 c5 d5 b5 cxb5 {Take it.} a6 bxa6 {Take this too. You need to know the plan.} g6 {It makes room for the bishop on g7.} Nc3 {Develop.} Bxa6 e4 {Take the centre, even if you lose the right to castle.} Bxf1 Kxf1 d6 Nf3 Bg7 g3 {Make a safe home on g2 for the king.} O-O Kg2', 'You are a pawn up. Play Re1 and h3 and hold the queenside.'],
       ['Black tries e6', 'd4 Nf6 c4 c5 d5 b5 cxb5 e6 {Black wants the centre instead.} Nc3 {Develop and hold d5.} exd5 Nxd5 {Take with the knight. It stands very well here.} Bb7 e4 {Defend the knight and take space.}', 'You are a pawn up with a strong knight. Play Bc4 and develop.'],
     ] },
-  ...MORE,
+  ...MORE, ...WHITE, ...RARE, ...BLACK,
 ];
 
 // ---------- reading the lines ----------
@@ -483,7 +490,7 @@ function read(lines) { // notes by the moves that lead to them, and the moves of
     }
     out.push({ name, moves, next });
   }
-  return { lines: out, note: (moves) => notes.get(moves.map(bare).join(' ')) || '' };
+  return { lines: out, note: (moves) => { const k = moves.map(bare).join(' '); return notes.get(k) || COMMON[k] || ''; } };
 }
 const cache = new Map();
 export const lesson = (id) => LESSONS.find((o) => o.id === id);

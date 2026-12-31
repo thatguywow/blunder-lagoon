@@ -15,7 +15,7 @@ import { drawDrill, endDrill } from './drill.js';
 import { drawLesson, endLesson } from './lesson.js';
 import { FILL } from './menus.js';
 import { endDrag } from './pointer.js';
-import { drawReview, nextKey } from './recap.js';
+import { drawReview, leftAt, nextKey } from './recap.js';
 import { drawChat, talk } from './talk.js';
 
 let movesTop = 0, touchedAt = null; // where the list was left, and the move at which the player last touched it
@@ -76,7 +76,7 @@ function drawTitle() {
 function drawActs() {
   const small = phone.matches, last = reached() >= S.moves.length;
   const list = review === 'walk' ? [['walkKey', 'star', 'Next key move'], last ? ['walkEnd', 'check', 'Finish', true] : ['walkNext', 'next', 'Next', true]]
-    : review ? [S.summary && S.moves.some((m, i) => m.by === 'you' && FAULTY.includes(S.grades[i]?.cls)) ? ['fix', 'target', innerWidth <= 1000 ? 'My mistakes' : 'Practise mistakes'] : ['new', 'play', 'New game'], ['walk', 'next', 'Start review', true]]
+    : review ? [S.summary && S.moves.some((m, i) => m.by === 'you' && FAULTY.includes(S.grades[i]?.cls)) ? ['fix', 'target', innerWidth <= 1000 ? 'My mistakes' : 'Practise mistakes'] : ['new', 'play', 'New game'], ['walk', 'next', leftAt() ? 'Continue' : 'Start review', true]]
     : S.free ? [['back', 'undo', 'Take back'], ['more', 'search', 'New position']]
     : S.result ? [['new', 'play', 'New game'], S.guest ? ['more', 'analysis', 'All games'] : ['rematch', 'again', 'Rematch'], ['toReview', 'search', 'Review', true]]
     : [['resign', 'flag', small && 'Resign', false, 'Resign'], ['hint', 'bulb', small && 'Hint', false, 'Hint (H)'], ['back', 'undo', small && 'Undo', false, 'Take back']];

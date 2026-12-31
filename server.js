@@ -13,7 +13,7 @@ import { met, recall } from './memory.js';
 import { ROUNDS, playOn, positionKey, spotsIn, tryOut } from './practice.js';
 import { BOTS, FROM_LEVEL, STARTS, bot } from './bots.js';
 import { bookMoves, course } from './lessons.js';
-import { readPgn } from './pgn.js';
+import { readPgn, sameGame } from './pgn.js';
 import { SiteError, chesscomGame, latest, lichessGame, lichessStudy, understand } from './sites.js';
 
 // Without Stockfish nothing works, so that is said first. --check only looks, for Play Chess.cmd.
@@ -45,8 +45,8 @@ try { Object.assign(practice, JSON.parse(fs.readFileSync(PRACTICE, 'utf8'))); } 
 function keepPractice() { fs.writeFileSync(PRACTICE + '.tmp', JSON.stringify(practice)); fs.renameSync(PRACTICE + '.tmp', PRACTICE); }
 
 // ---------- game state ----------
-// guest: { name, rating } stands for the opponent in a game imported from elsewhere, and ended for
-// its result. free marks an analysis board, where the player moves for both sides. idle marks the
+// guest: { name, rating } stands for the opponent in a game imported from elsewhere, ended for its
+// result, and source: { w, b, played, time, link } for what its PGN told. free marks an analysis board, where the player moves for both sides. idle marks the
 // empty board left after the game on it was deleted: nobody plays there until a new game starts.
 // clock: { base, inc } in seconds, w and b the milliseconds left, at when the running side's
 // turn began (null while it stands still). flag is the side that ran out of time.
@@ -59,6 +59,11 @@ function load(game) { // also games saved by older versions
   if (!game.guest && !game.free) game.bot ??= FROM_LEVEL[(game.level || 3) - 1];
   delete game.level; delete game.title;
   if (game.clock) game.clock.at = null;
+  // Games imported by older versions with checkmate or stalemate on the board but no result in the text.
+  if (game.ended?.score === '*' && ['checkmate', 'stalemate'].includes(game.ended.reason)) {
+    const g = new Chess(game.startFen); for (const m of game.moves) g.make(g.parse(m.uci));
+    game.ended = g.result() || game.ended; if (game.result) game.result = game.ended;
+  }
   return game;
 }
 let state = { pos: 1, game: blank() };
@@ -452,25 +457,34 @@ const actions = {
   },
   // Games from other sites, as PGN. me is the player's name there, or w or b.
   'player/import': ({ pgn, me }) => {
-    const games = readPgn(String(pgn)), good = games.filter((g) => !g.error), clean = (x) => String(x).replace(/[<>&"'`]/g, '').trim().slice(0, 40);
+    const games = readPgn(String(pgn)), good = games.filter((g) => !g.error), clean = (x) => String(x).replace(/[<>&"'`]/g, '').trim().slice(0, 40), nameOf = (x) => clean(x).replace(/^\?+$/, '');
     need(games.length, 'There is no game in this text.');
     need(good.length, `This game could not be read: ${games[0].error}.`);
     need(good.length <= 2000, 'That is too many games at once. Import at most 2000.');
-    const key = (g) => `${g.startFen} ${g.moves.map((m) => m.uci).join()} ${g.played || ''}`, have = new Map(archived().map(readGame).filter((g) => g.guest).map((g) => [key(g), g.id])), ids = [], same = [];
-    let known = 0, other = 0, at = Date.now() - good.length;
+    const line = (g) => `${g.startFen} ${g.moves.map((m) => m.uci).join()}`, have = new Map(), keep = (g) => { const k = line(g); if (have.has(k)) have.get(k).push(g); else have.set(k, [g]); }, ids = [], same = [];
+    for (const g of archived().map(readGame)) if (g.guest) keep(g);
+    // Games saved by older versions know the opponent's name only.
+    const told = (g) => ({ ...(g.source || { [g.you === 'w' ? 'b' : 'w']: g.guest.name === 'Opponent' ? '' : g.guest.name, played: g.played }), score: g.ended.score });
+    let known = 0, other = 0, turned = 0, at = Date.now() - good.length;
     good.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
     for (const g of good) {
       const you = me === 'w' || me === 'b' ? me : g.white === me ? 'w' : g.black === me ? 'b' : null;
       if (!you) { other++; continue; }
       const white = you === 'w', played = /^\d{4}(\.\d\d){0,2}/.exec(g.date)?.[0].replace(/\./g, '-') || null;
       const game = { ...blank(you, null, g.startFen), id: new Date(at++).toISOString().slice(0, 23).replace(/[T:.]/g, '-'), guest: { name: clean(white ? g.black : g.white) || 'Opponent', rating: white ? g.blackElo : g.whiteElo }, played,
-        moves: g.moves.map((m) => ({ uci: m.uci, san: m.san, by: m.white === white ? 'you' : 'rival' })), ended: { score: g.score, reason: g.reason } };
-      if (have.has(key(game))) { known++; same.push(have.get(key(game))); continue; }
-      have.set(key(game), game.id); ids.push(game.id);
-      fs.writeFileSync(path.join(ARCHIVE, `${game.id}.json`), JSON.stringify({ ...game, result: game.ended, accuracy: null }));
+        moves: g.moves.map((m) => ({ uci: m.uci, san: m.san, by: m.white === white ? 'you' : 'rival' })), ended: { score: g.score, reason: g.reason },
+        source: { w: nameOf(g.white), b: nameOf(g.black), played, time: g.time, link: g.link } };
+      const write = (x) => fs.writeFileSync(path.join(ARCHIVE, `${x.id}.json`), JSON.stringify(x)), old = have.get(line(game))?.find((x) => sameGame(told(x), told(game)));
+      if (!old) { keep(game); ids.push(game.id); write({ ...game, result: game.ended, accuracy: null }); continue; }
+      known++; same.push(old.id);
+      // The same game is not kept twice. Asked for from the other side, or with a result this time, the saved one changes.
+      const turn = old.you !== you, ended = old.ended.score === '*' ? game.ended : old.ended; if (!turn && ended === old.ended) continue;
+      if (turn) { turned++; Object.assign(old, { you, guest: game.guest, source: game.source, moves: game.moves, accuracy: old.accuracy && [...old.accuracy].reverse() }); }
+      Object.assign(old, { ended, result: ended }); write(old);
+      if (state.game.id === old.id) { const { result: _, accuracy: __, ...now } = old; state.game = now; changed(true); }
     }
     checkGames();
-    return { ids, same: same.slice(0, 5), known, other, bad: games.length - good.length };
+    return { ids, same: same.slice(0, 5), known, turned, other, bad: games.length - good.length };
   },
   // Only what changed is sent, so two open pages do not undo each other's choices.
   'player/settings': (input) => {
@@ -507,7 +521,7 @@ async function body(req, most) {
 }
 const JS = 'text/javascript', PAGES = { '/': ['public/index.html', 'text/html'], '/style.css': ['public/style.css', 'text/css'] };
 for (const f of fs.readdirSync(path.join(ROOT, 'public'))) if (f.endsWith('.js')) PAGES[`/${f}`] = [`public/${f}`, JS];
-for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-more', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
+for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-black', 'lessons-find', 'lessons-more', 'lessons-rare', 'lessons-white', 'lessons-words', 'opening-names', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
 const server = http.createServer(async (req, res) => {
   try {
     // Only this computer, and only our own page: other sites cannot drive the board.
