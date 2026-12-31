@@ -52,7 +52,7 @@ export function drawPractice(body) {
 }
 async function dropSpots(list, name, many, card) {
   const n = list.length, one = n === 1 ? 'position' : 'positions';
-  if (many && !await sure(`Delete ${n === 1 ? 'this' : `all ${n}`} ${name} ${one}?`, `${prefs.faults === 'all' ? '' : `This is only the kind you are looking at. `}They will not be offered again. Your games stay, and you can undo this right after.`)) return;
+  if (many && !await sure(`Delete ${n === 1 ? 'this' : `all ${n}`} ${name} ${one}?`, `${prefs.faults === 'all' ? '' : `This is only the kind you are looking at. `}${n === 1 ? 'It' : 'They'} will not be offered again. Your games stay, and you can undo this right after.`, n === 1 ? 'Keep it' : 'Keep them')) return;
   const keys = list.map((x) => x.key); card?.classList.add('gone');
   if (!await call('drop', { keys })) return FILL.practice();
   await FILL.practice(); toast(n === 1 ? 'Position deleted.' : `${n} positions deleted.`, false, async () => { await call('restore', { keys }); FILL.practice(); });

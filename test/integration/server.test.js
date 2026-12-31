@@ -41,7 +41,7 @@ test('Stockfish replies by itself and moves are graded', async () => {
   assert.equal((await post('player/move', { move: 'd2d4' })).code, 400); // not their turn
   const v = await until((x) => x.moves.length === 2 && x.evals.every(Boolean));
   assert.equal(v.moves[1].by, 'rival'); assert.equal(v.turn, 'w'); assert.ok(v.best.uci);
-  assert.equal(v.grades[0].cls, 'book'); assert.match(v.grades[0].text, /King's Pawn Game/);
+  assert.equal(v.grades[0].cls, 'book'); assert.match(v.grades[0].text, /King’s Pawn Game/);
 });
 
 test('a blunder is explained and can be practised', async () => {
@@ -49,7 +49,7 @@ test('a blunder is explained and can be practised', async () => {
   await until((v) => v.evals[0]);
   await post('player/move', { move: 'a1b1' });
   const v = await until((x) => x.grades[0]);
-  assert.equal(v.grades[0].cls, 'blunder'); assert.match(v.grades[0].tip, /Better was exd5\. It wins Black's queen/);
+  assert.equal(v.grades[0].cls, 'blunder'); assert.match(v.grades[0].tip, /Better was exd5\. It wins Black’s queen/);
   assert.deepEqual((await post('player/position', { ply: 0 })).legal.sort(), ['a1b1', 'a1b2', 'e4d5', 'e4e5']);
   const good = await post('player/attempt', { ply: 0, move: 'e4d5' }), poor = await post('player/attempt', { ply: 0, move: 'e4e5' });
   assert.deepEqual([good.ok, good.best, poor.ok, poor.cls], [true, true, false, 'blunder']);
@@ -112,8 +112,9 @@ test('a game can start from an opening or an endgame', async () => {
   await post('player/new', { you: 'w', bot: 'stockfish', start: 'italian' }); // Black to move, so the bot answers
   const v = await until((x) => x.moves.length === 6);
   assert.match(v.opening, /Italian|Giuoco|Two Knights/); assert.deepEqual(v.moves.slice(0, 2).map((m) => m.by), ['you', 'rival']);
+  assert.equal(v.start, 'italian'); // a rematch starts there again
   await post('player/new', { you: 'w', bot: 'pip', start: 'kq' });
-  const e = await view(); assert.equal(e.opening, ''); assert.match(e.fens[0], /^4k3\/8/);
+  const e = await view(); assert.equal(e.opening, ''); assert.match(e.fens[0], /^4k3\/8/); assert.equal(e.start, null); // this one starts from its position
   assert.equal((await post('player/new', { fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1' })).code, 400); // stalemate already
 });
 test('a position that cannot happen is refused, and the app goes on', async () => {

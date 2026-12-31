@@ -28,7 +28,7 @@ function coachWords() {
   }
   const i = show?.best ? show.of : graded(), m = S.moves[i], g = m && S.grades[i];
   if (!m) return !live() ? startWords()
-    : S.turn === S.you ? { head: 'Your move', text: [`Drag a piece, or ${touch.matches ? 'tap' : 'click'} it and then a square.`] } : { head: `${rival().name} starts`, text: [] };
+    : S.turn === S.you ? { head: 'Your move', text: [show?.text || `Drag a piece, or ${touch.matches ? 'tap' : 'click'} it and then a square.`] } : { head: `${rival().name} starts`, text: [] };
   if (!prefs.grades && !review) return { head: !live() ? m.san : S.turn === S.you ? 'Your move' : `${rival().name} is thinking`, text: show?.text ? [show.text] : [] };
   if (!g) return { head: `Checking ${m.san}`, text: [] };
   const out = { cls: g.cls, e: S.evals[i + 1], head: `${m.san} ${verdict(g, m)}`, text: [g.text], buttons: [] };
@@ -82,9 +82,9 @@ export function drawCoach() {
 }
 const whiteBetter = (e) => (e.won ? e.won === 'w' : e.mate !== undefined ? e.mate > 0 : e.cp >= 0);
 const signed = (e) => (e.won ? '#' : e.mate !== undefined ? `${e.mate > 0 ? '+' : '-'}M${Math.abs(e.mate)}` : `${e.cp > 0 ? '+' : e.cp < 0 ? '-' : ''}${(Math.abs(e.cp) / 100).toFixed(2)}`);
-export function numberedLine(fen, sans) { // "8... Qa5+ 9. Bd2 Qb5"
+export function numberedLine(fen, sans, gap = '\u00a0') { // "8... Qa5+ 9. Bd2 Qb5", with a gap that keeps a number and its move on one line
   let [, turn, , , , n] = fen.split(' ');
-  return sans.map((s, i) => { const w = turn === 'w', out = w ? `${n}. ${s}` : (i ? s : `${n}... ${s}`); if (!w) n++; turn = w ? 'b' : 'w'; return out; }).join(' ');
+  return sans.map((s, i) => { const w = turn === 'w', out = w ? `${n}.${gap}${s}` : (i ? s : `${n}...${gap}${s}`); if (!w) n++; turn = w ? 'b' : 'w'; return out; }).join(' ');
 }
 export function drawEngine() {
   const e = S.evals[ply()], box = $('engine'); box.hidden = !(prefs.engine || S.free) || review === 'summary' || riding || (!!retry && !retry.note?.ok) || (!!e && !e.top.length); // nothing to say after mate, and otherwise the lines would give the answer away

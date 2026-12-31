@@ -21,7 +21,7 @@ const pieces = (g) => squaresOf(g, (p) => ![P, K].includes(type(p))).length;
 // ctx: you (the student's colour), name (who moved, if it was not the student). Returns [{ kind, say: [ways to put it] }].
 export function drawbacks(g, m, { you, name }) {
   const us = g.turn, them = us ^ 1, me = us === you, f = from(m), t = to(m), piece = type(g.board[f]), took = isCapture(m), full = g.full, home = us ? 7 : 0, out = [];
-  const your = me ? 'your' : us ? "Black's" : "White's", its = me ? 'your' : 'the', add = (kind, ...say) => out.push({ kind, say: say.filter(Boolean) });
+  const your = me ? 'your' : us ? 'Black’s' : 'White’s', its = me ? 'your' : 'the', add = (kind, ...say) => out.push({ kind, say: say.filter(Boolean) });
   const start = pieces(g) >= 10 && full <= 12, still = asleep(g, us).filter((x) => x !== f), wasCheck = g.inCheck(), room = attacks(g, f).length, side = us ? 'Black' : 'White', rival = us ? 'White' : 'Black';
   const { danger } = around(g), king = kingOf(g, us), had = rights(g, us), castles = piece === K && Math.abs(t - f) === 2;
   const before = { doubled: new Map(), lonely: lonely(g, us), passed: pawnsOf(g, them).filter((x) => passed(g, them, x)), pairs: squaresOf(g, (p) => p === B + 8 * us).length, lead: material(g, us) };
@@ -37,8 +37,8 @@ export function drawbacks(g, m, { you, name }) {
   // King safety
   if (piece === P && (f & 7) === 5 && rankOf(us, f) === 1 && !took && (king & 7) === 4 && king >> 4 === home && queens(g, them)) {
     const knight = t === f + (us ? -16 : 16) && g.board[home * 16 + 6] === N + 8 * us;
-    add('king', me ? `Moving your f-pawn weakens the diagonal leading to your king${knight ? " and takes away your knight's natural developing square" : ''}.`
-      : `${name} moves the f-pawn, which weakens the diagonal leading to the king${knight ? " and takes away the knight's natural square" : ''}.`);
+    add('king', me ? `Moving your f-pawn weakens the diagonal leading to your king${knight ? ' and takes away your knight’s natural developing square' : ''}.`
+      : `${name} moves the f-pawn, which weakens the diagonal leading to the king${knight ? ' and takes away the knight’s natural square' : ''}.`);
   } else if (piece === P && !took && (f & 7) === 6 && rankOf(us, f) === 1 && t - f !== (us ? -16 : 16) && king >> 4 === home && (king & 7) >= 4 && queens(g, them)) {
     add('king', `The g-pawn no longer guards f${us ? 6 : 3} and h${us ? 6 : 3}, and those squares are close to ${its} king.`);
   } else if (piece === P && !took && rankOf(us, f) === 1 && king >> 4 === home && [6, 7, 1, 2].includes(king & 7) && Math.abs((king & 7) - (f & 7)) <= 1 && Math.abs(t - f) === 32 && queens(g, them)) {

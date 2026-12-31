@@ -8,16 +8,16 @@ const at = (moves, fen = START) => { const g = new Chess(fen); for (const m of m
 const says = (moves, move, you = 0, fen) => { const g = at(moves, fen), ok = assert.ok(g.parse(move), `${move} is not legal`), before = g.fen(), last = g.stack.at(-1)?.cap && g.stack.at(-1).m, out = facts(g, g.parse(move), you, last ? (last >> 7) & 127 : -1).map((x) => x.text).join('; '); assert.equal(g.fen(), before); return out; };
 
 test('says what a move does', () => {
-  assert.match(says('e4 e5', 'Qh5'), /attacks Black's pawn on e5.*queen out early/);
+  assert.match(says('e4 e5', 'Qh5'), /attacks Black’s pawn on e5.*queen out early/);
   assert.match(says('e4 e5 Qh5 Nc6', 'Bc4'), /threatens Qxf7, checkmate; develops the bishop/);
   assert.match(says('e4 e5 Qh5 Nc6 Bc4', 'g6'), /stops the threat of Qxf7 mate; attacks your queen/);
   assert.match(says('e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6 d3', 'Nd4'), /forks your queen and your pawn on c2/);
   assert.match(says('e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6 d3 Nd4', 'Qd1'), /moves your queen out of danger|protects/);
-  assert.match(says('e4 e5 Nf3 d6 d4', 'Bg4', 1), /pins White's knight on f3 to the queen/);
+  assert.match(says('e4 e5 Nf3 d6 d4', 'Bg4', 1), /pins White’s knight on f3 to the queen/);
   assert.match(says('e4 e5 Nf3 Nc6 Bc4 Bc5', 'O-O'), /king to safety/);
   assert.match(says('e4 d5', 'exd5'), /trades pawns/);
   assert.match(says('e4 d5 exd5', 'Qxd5'), /takes back on d5/);
-  assert.match(says('', 'Qxd5', 0, 'k7/8/8/3q4/8/8/8/K2Q4 w - - 0 1'), /wins Black's queen/);
+  assert.match(says('', 'Qxd5', 0, 'k7/8/8/3q4/8/8/8/K2Q4 w - - 0 1'), /wins Black’s queen/);
   assert.equal(says('f3 e5 g4', 'Qh4'), 'is checkmate');
   assert.match(says('', 'Qf7', 0, '7k/8/6K1/8/8/8/8/5Q2 w - - 0 1'), /stalemate|checkmate|mate/);
 });
@@ -74,7 +74,7 @@ const slip = (moves, move, lines, reply, extra = {}) => {
   return comment({ fen, move: uciOf(g, move), cls: 'inaccuracy', you, chanceBefore: 52, chanceAfter: 45, before: made(g, lines), after: made(next, [reply]), ...extra });
 };
 test('1. f3 and 1... a5 get the reasons a coach would give, with better moves by name', () => {
-  assert.equal(slip('', 'f3', [['e4', 30], ['d4', 28], ['Nf3', 25]], 'e5').text, "Moving your f-pawn weakens the diagonal leading to your king and takes away your knight's natural developing square. Try controlling the centre with e4 or d4 instead.");
+  assert.equal(slip('', 'f3', [['e4', 30], ['d4', 28], ['Nf3', 25]], 'e5').text, "Moving your f-pawn weakens the diagonal leading to your king and takes away your knight’s natural developing square. Try controlling the centre with e4 or d4 instead.");
   assert.equal(slip('f3', 'a5', [['e5', -60]], 'e4', { name: 'Mabel' }).text, 'Mabel spends a move on the edge of the board while the centre is still open. You have time to take control of it.');
 });
 test('reasons against a move, each one true on the board', () => {
@@ -108,7 +108,7 @@ test('calm moves are explained too', () => {
   has('e4 e5 Nf3 Nc6', 'Bc4', /clears the way to castle; develops the bishop to c4.*points at f7, which only the king guards/);
   has('d4 d5 c4 e6 Nc3 Nf6 Nf3 Be7 g3 O-O', 'Bg2', /puts the bishop on the long diagonal/);
   has('d4 Nf6', 'g3', /makes room for the bishop on g2/);
-  has('d4 d5', 'c4', /challenges Black's pawn on d5/);
+  has('d4 d5', 'c4', /challenges Black’s pawn on d5/);
   has('e4', 'c6', /prepares to push the pawn to d5/, 1);
   has('e4 e5', 'd4', /builds a broad centre/);
   has('', 'Qd2', /connects the rooks/, 0, 'r3k2r/pppqpppp/2n2n2/3p4/3P4/2N2N2/PPP1PPPP/R2Q1RK1 w kq - 0 9');
@@ -116,7 +116,7 @@ test('calm moves are explained too', () => {
   has('', 'Rd7', /brings the rook to the seventh rank, among the pawns/, 0, '6k1/ppp2ppp/8/8/8/8/PPP2PPP/3R2K1 w - - 0 25');
   has('', 'Red1', /doubles the rooks on the d-file/, 0, '6k1/ppp2ppp/8/8/8/3R4/PPP2PPP/4R1K1 w - - 0 25');
   has('', 'Rb1', /supports the passed pawn on b5 from behind/, 0, '6k1/5ppp/8/1P6/8/8/5PPP/3R2K1 w - - 0 30');
-  has('', 'Nd6', /stands in the way of White's pawn on d5/, 1, '6k1/1n3ppp/8/3P4/8/8/5PPP/6K1 b - - 0 30');
+  has('', 'Nd6', /stands in the way of White’s pawn on d5/, 1, '6k1/1n3ppp/8/3P4/8/8/5PPP/6K1 b - - 0 30');
   has('', 'Rxe8+', /trades rooks while ahead, which makes winning simpler/, 0, '4r1k1/5pp1/2b4p/8/8/N1N5/5PPP/4R1K1 w - - 0 30');
   has('e4 e5 Nf3 d6 Bb5+', 'Nc6', /blocks the check with the knight/, 1);
   has('e4 e5 Nf3 Nc6 Bc4 Nf6 d3 h6', 'Nc3', /gives your pawn on e4 extra protection/);
@@ -149,4 +149,15 @@ test('what counts as giving up a piece', () => {
   assert.ok(!gives('3r2k1/2P5/8/8/8/8/8/6K1 w - - 0 1', 'c8=R')); assert.ok(!gives('3r2k1/2P5/8/8/8/8/8/6K1 w - - 0 1', 'c8=Q')); // only the pawn is lost
   assert.ok(!gives('6k1/8/2p5/3p4/8/8/3R4/3R2K1 w - - 0 1', 'Kf2')); assert.ok(!gives('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', 'Kd2')); // a pawn is not a piece
   assert.ok(!gives('r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', 'Bxc6')); // a trade
+});
+test('en passant takes the pawn beside, and a promoted pawn gains no space', () => {
+  assert.equal(describe('1k6/3P4/8/4pP2/8/8/8/4K2R w K e6 0 1', 'f5e6', 0), 'It wins Black’s pawn on e5 en passant.');
+  assert.equal(describe('4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1', 'd4e3', 0), 'It wins your pawn on e4 en passant.');
+  assert.equal(describe('8/k2P4/4P3/8/8/8/8/5RK1 w - - 0 3', 'd7d8r', 0), 'It promotes to a rook.');
+});
+test('a sacrifice is not explained by what it takes back', () => {
+  const g = new Chess(START); for (const m of 'e4 e5 Nf3 Nc6 d4 Nxd4'.split(' ')) g.make(g.parse(m));
+  const lines = [{ uci: 'f3d4', line: ['Nxd4'], cp: 300 }], say = (cls) => comment({ fen: g.fen(), move: 'f3d4', prev: 'c6d4', cls, before: { lines, cp: 300 }, after: { lines: [], cp: 300 }, chanceBefore: 75, chanceAfter: 75, you: 0, opening: '' }).text;
+  assert.match(say('best'), /^It takes back on d4/);
+  assert.equal(say('brilliant'), 'A sacrifice that works. It opens a line for your queen.');
 });

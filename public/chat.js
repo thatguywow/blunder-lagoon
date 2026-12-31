@@ -144,7 +144,7 @@ export function moment(S, j, bot) {
   if (rg && ['blunder', 'mistake'].includes(rg.cls)) return { ...out('slip', .6), mood: 'worried' };
   const sig = bot?.sig && rg?.does && !['blunder', 'mistake', 'inaccuracy', 'miss'].includes(rg.cls) && Object.keys(bot.sig).find((k) => k.split(' ').some((x) => (x === 'queen' ? reply.san[0] === 'Q' && !taken && j < 16 : x === 'capture' ? !!taken : rg.does.includes(x))));
   if (sig) return out(`sig ${sig}`, .5);
-  if (j >= 4 && j <= 9 && base && !/^(King's Pawn|Queen's Pawn|Indian)/.test(base) && S.past?.last.opening.split(':')[0] === base) return out('same', .7, base);
+  if (j >= 4 && j <= 9 && base && !/^(King’s Pawn|Queen’s Pawn|Indian)/.test(base) && S.past?.last.opening.split(':')[0] === base) return out('same', .7, base);
   if (reply.san.includes('+')) return out('check', .8);
   if (taken && taken !== 'pawn') return out('took', .8, taken);
   if (gone && gone !== 'pawn') return out('lost', .8, gone);
@@ -159,7 +159,7 @@ export function moment(S, j, bot) {
 export function answers(S) {
   if (S.result) return [['Good game', 'gg'], ['Well played', 'praise']];
   if (S.moves.length < 3) return [['Good luck!', 'luck'], ['Nervous?', 'nervous']];
-  return [['Nice move', 'praise'], ["Who's winning?", 'who'], ['Any advice?', 'advice'], ['Nervous?', 'nervous']];
+  return [['Nice move', 'praise'], ['Who’s winning?', 'who'], ['Any advice?', 'advice'], ['Nervous?', 'nervous']];
 }
 export function reply(S, bot, kind, opts) {
   if (kind === 'who') {

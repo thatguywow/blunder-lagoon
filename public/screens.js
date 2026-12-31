@@ -124,5 +124,5 @@ export function open(name) {
   if (D && name !== 'drill' && !(name === 'settings' && from === 'drill')) { endDrill(); if (from === 'drill') set({ from: null }); }
   set({ screen: name }); set({ sel: null, promoAsk: null, flipped: false, arrows: [], marks: [] });
   if (FILL[name]) FILL[name]();
-  draw(); if (name === 'game') { set({ drawnPly: null }); drawMoves(); }
+  draw(); if (name === 'game') { set({ drawnPly: null }); drawMoves(); } else if (name === 'settings') $('settingsBody').scrollTop = 0; // on a phone the page scrolls (showScreen)
 }

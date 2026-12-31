@@ -18,7 +18,8 @@ export function sayText(text, asked) {
   talk.typing = true; talk.spoke = S.moves.length; drawChat();
   talk.timer = setTimeout(() => chatDone(text), Math.min(1300, 420 + text.length * 9));
 }
-export const greet = () => sayText(greeting(rival(), S.past));
+// In a game that left the lesson before it was put aside, there are no more learned moves to play.
+export const greet = () => sayText(S.lesson && S.moves.length > 1 && S.turn === S.you && !coachBook().length ? 'Let us go on where we stopped. Use the ideas of the opening.' : greeting(rival(), S.past));
 export const say = (kind, more = {}) => sayText(speak(rival(), kind, { used: talk.used, ...more }));
 function ask(words, kind) {
   talk.mine = words;

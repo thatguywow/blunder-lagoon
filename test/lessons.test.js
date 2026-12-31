@@ -85,7 +85,7 @@ test('every named line can be played, and no position has two names', () => {
 });
 test('openings are named as they are played, also when the moves come in another order', () => {
   const at = (s) => openings(s.split(' ')), name = (s) => at(s).at(-1).name;
-  assert.deepEqual([...new Set(at('e4 e5 Nf3 Nc6 Bb5 a6 Ba4').map((x) => x.name))], ["King's Pawn Game", "King's Knight Opening", "King's Knight Opening: Normal Variation", 'Ruy Lopez', 'Ruy Lopez: Morphy Defence', ...(name('e4 e5 Nf3 Nc6 Bb5 a6 Ba4') === 'Ruy Lopez: Morphy Defence' ? [] : [name('e4 e5 Nf3 Nc6 Bb5 a6 Ba4')])]);
+  assert.deepEqual([...new Set(at('e4 e5 Nf3 Nc6 Bb5 a6 Ba4').map((x) => x.name))], ['King’s Pawn Game', 'King’s Knight Opening', 'King’s Knight Opening: Normal Variation', 'Ruy Lopez', 'Ruy Lopez: Morphy Defence', ...(name('e4 e5 Nf3 Nc6 Bb5 a6 Ba4') === 'Ruy Lopez: Morphy Defence' ? [] : [name('e4 e5 Nf3 Nc6 Bb5 a6 Ba4')])]);
   assert.equal(name('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3'), 'Sicilian Defence: Najdorf Variation, English Attack'); assert.equal(name('c4 Nf6 Nc3 e6 d4 Bb4 Qc2'), 'Nimzo-Indian Defence: Classical Variation'); assert.equal(name('Nc3 c5 e4 Nc6 Nf3 e6 d4 cxd4 Nxd4'), 'Sicilian Defence: Taimanov Variation');
   assert.equal(name('e3 d5 d3 e5 Ne2 Nf6 Ng3'), 'The Cow'); assert.equal(name('e4 e5 Nf3 Nc6 Bc4 h5'), 'Italian Game'); assert.deepEqual(openings([]), []); // the last name stays
   assert.equal(at('e4 e5 Nf3 Nc6 Bc4 h5').at(-1).known, false); assert.deepEqual(at('f3')[0], { name: 'Barnes Opening', known: true, taught: false }); assert.ok(at('e4 e5 f4')[2].taught); // sound enough to be taught

@@ -333,7 +333,7 @@ function view() {
   settle();
   const { game } = state, c = game.clock, now = fens.at(-1), r = result(), grades = grader.all(game, fens).map((g, i) => (g && unsure.has(moveKey(game, i)) ? null : g));
   return {
-    pos: state.pos, id: game.id, you: game.you, bot: game.bot, guest: game.guest || null, played: game.played || null, past: past(game), free: !!game.free, idle: !!game.idle, lesson: game.lesson || null, turn: side(), fens,
+    pos: state.pos, id: game.id, you: game.you, bot: game.bot, guest: game.guest || null, played: game.played || null, past: past(game), free: !!game.free, idle: !!game.idle, lesson: game.lesson || null, start: game.start || null, turn: side(), fens,
     moves: game.moves.map(({ san, uci: u, by }) => ({ san, uci: u, by })), grades,
     evals: fens.map((f, i) => { const e = game.evals[i]; return e?.fen === f ? { cp: e.cp, mate: e.mate, won: e.won, chance: winChance(e), depth: e.depth, top: e.lines.slice(0, 3).map((l) => ({ ...l, line: l.line.slice(0, 7) })) } : null; }),
     best: (({ evals: ev }, n) => (ev[n]?.fen === fens[n] && ev[n].lines[0]) || null)(game, fens.length - 1),
@@ -435,6 +435,7 @@ const actions = {
     if (custom) { try { const g = new Chess(String(custom)); need(!g.result(), 'That position is already over.'); first = g.fen(); } catch (e) { throw badPosition(e); } }
     archive();
     const game = state.game = blank(you === 'b' ? 'b' : 'w', opponent, first, clock);
+    if (from?.moves) game.start = from.id; // for a rematch
     if (lesson) Object.assign(game, { lesson, bot: 'coach', you: course(lesson.id, lesson.mode).side });
     const g = new Chess(first);
     for (const m of (from?.moves || '').split(' ').filter(Boolean)) { const x = g.parse(m); game.moves.push({ uci: uci(x), san: g.san(x), by: (g.turn ? 'b' : 'w') === game.you ? 'you' : 'rival' }); g.make(x); }

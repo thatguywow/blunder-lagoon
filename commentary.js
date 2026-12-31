@@ -20,14 +20,15 @@ export function threats(fen) {
 // lastTo is the square of the opponent's last move if that was a capture.
 export function facts(g, m, you, lastTo = -1) {
   const us = g.turn, f = from(m), t = to(m), piece = type(g.board[f]), cap = g.board[t] || (isCapture(m) ? P + 8 * (us ^ 1) : 0);
-  const whose = (c) => (c === you ? 'your' : c ? "Black's" : "White's");
+  const whose = (c) => (c === you ? 'your' : c ? 'Black’s' : 'White’s');
   const the = (sq, p = g.board[sq]) => `${whose(colour(p))} ${NAMES[type(p)]}${type(p) === K || type(p) === Q ? '' : ' on ' + sqName(sq)}`;
   const mover = `${whose(us)} ${NAMES[piece]}`;
   const wasCheck = g.inCheck(), { danger, mateThreat, hadMate } = around(g);
   const full = g.full, out = [], bits = us ? 12 : 3, ready = (b) => [us ? [117, 118, 113, 114, 115] : [5, 6, 1, 2, 3]][0].slice(b ? 2 : 0, b ? 5 : 2).every((x) => !g.board[x]);
   const couldCastle = [0, 1].some((b) => g.castle & bits & (b ? 10 : 5) && ready(b)), blocked = pawnsOf(g, us ^ 1).filter((x) => passed(g, us ^ 1, x)), lead = material(g, us);
   const add = (kind, text) => out.push({ kind, text });
-  const capName = cap ? the(t, cap) : '', room = attacks(g, f).length;
+  const capName = !cap ? '' : g.board[t] ? the(t, cap) : `${the(t + (us ? 16 : -16), cap)} en passant`, // that pawn stands beside, not on the square moved to
+    room = attacks(g, f).length;
   const sliders = []; // own long-range pieces, to notice lines that open
   for (let x = 0; x < 120; x++) { if (x & 0x88) { x += 7; continue; } const q = g.board[x]; if (q && colour(q) === us && x !== f && [B, R, Q].includes(type(q))) sliders.push([x, attacks(g, x).length]); }
   g.make(m);
@@ -112,7 +113,7 @@ export function facts(g, m, you, lastTo = -1) {
       if (line2 !== undefined && pawnsOf(g, us ^ 1).filter((y) => (y & 7) === (t & 7)).length < 2) add('file', `lines the rook up with ${whose(us ^ 1)} ${NAMES[type(g.board[line2])]}`);
     }
   }
-  if (piece === P && !cap && rank >= 3 && !out.some((x) => ['centre', 'passed', 'challenge'].includes(x.kind))) add('space', (t & 7) < 3 ? 'gains space on the queenside' : (t & 7) > 4 ? 'gains space on the kingside' : 'gains space in the middle');
+  if (piece === P && !cap && !promo(m) && rank >= 3 && !out.some((x) => ['centre', 'passed', 'challenge'].includes(x.kind))) add('space', (t & 7) < 3 ? 'gains space on the queenside' : (t & 7) > 4 ? 'gains space on the kingside' : 'gains space in the middle');
   if (!lost && !out.some((x) => ['save', 'win', 'fork', 'threat'].includes(x.kind))) { // one more guard for something that is under fire
     const near = now2.filter((x) => g.board[x] && colour(g.board[x]) === us && type(g.board[x]) !== K && g.attacked(x, us ^ 1)).sort((a, b) => VAL[type(g.board[b])] - VAL[type(g.board[a])])[0];
     if (near !== undefined) add('cover', `gives ${the(near)} extra protection`);
@@ -205,14 +206,15 @@ const afterMove = (fen, move) => { const g = new Chess(fen); g.make(g.parse(move
 export function comment({ fen, move, prev, cls, before, after, chanceBefore, chanceAfter, you, opening, name = '', said = [] }) {
   const g = new Chess(fen), m = g.parse(move), us = g.turn, me = us === you, side = us ? 'Black' : 'White', rival = us ? 'White' : 'Black', who = me ? 'you' : name || side;
   const lastTo = prev ? sqTo(prev) : -1, mine = facts(g, m, you, lastTo), bad = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(cls);
-  const whose = (c) => (c === you ? 'your' : c ? "Black's" : "White's"), cap1 = (s) => s[0].toUpperCase() + s.slice(1);
+  const whose = (c) => (c === you ? 'your' : c ? 'Black’s' : 'White’s'), cap1 = (s) => s[0].toUpperCase() + s.slice(1);
   const best = before.lines[0], bm = best && g.parse(best.uci), wanted = bm && best.uci !== move ? facts(g, bm, you, lastTo).filter((x) => x.kind !== 'early') : [];
   let tip = '';
   if (cls !== 'best' && cls !== 'brilliant' && cls !== 'great' && cls !== 'forced' && cls !== 'book' && wanted) {
     if (bm && best.uci !== move) tip = `${bad ? 'Better was' : 'Also strong was'} ${best.line[0]}. ${it(wanted)}`.trim();
   }
   if (!bad) {
-    const does = mine.filter((x) => x.kind !== 'early' || cls !== 'best'), lead = cls === 'brilliant' ? 'A sacrifice that works. ' : cls === 'great' ? 'The only move that keeps things on track. ' : cls === 'forced' ? 'The only legal move. ' : cls === 'book' && opening ? `${opening}. ` : '';
+    const rest = mine.filter((x) => !/^takes back/.test(x.text)), does = (cls === 'brilliant' && rest.length ? rest : mine).filter((x) => x.kind !== 'early' || cls !== 'best'), // what is given up matters then, not what is taken back
+      lead = cls === 'brilliant' ? 'A sacrifice that works. ' : cls === 'great' ? 'The only move that keeps things on track. ' : cls === 'forced' ? 'The only legal move. ' : cls === 'book' && opening ? `${opening}. ` : '';
     // Another pair of facts when the first was said just now: "develops the knight" once is enough.
     const ways = [it(does), ...(does.length > 2 ? [it([does[0], does[2]]), it(does.slice(1))] : []), ...(does.length > 1 ? [it(does, 1), it(does.slice(1), 1)] : [])].filter(Boolean);
     let why = ways.length ? fresh(ways, said) : '';
