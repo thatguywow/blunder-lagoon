@@ -85,7 +85,7 @@ export const LESSONS = [
       ['Three Knights with Bc5', 'e4 e5 Nf3 Nc6 Nc3 Bc5 {A natural move with a flaw.} Nxe5 {A short tactic. You give the knight for a moment.} Nxe5 d4 {The fork wins the piece back, because the pawn attacks the bishop and the knight.} Bd6 dxe5 Bxe5 Bd3 {You have the freer game.}', 'Castle and push f4. It gains time against the bishop on e5.'],
     ],
     defend: [
-      ['Copy safely', 'e4 e5 Nf3 Nc6 Nc3 Nf6 {Develop and attack e4.} Bb5 Bb4 {Answer the pin with a pin.} O-O O-O d3 d6 {Protect e5 and free the bishop on c8.} Bg5 Bxc3 {Stop copying here. Otherwise Nd5 hurts.} bxc3 Qe7 {Guard f6 again and prepare to bring the knight to e6.}', 'Play Nd8 and Ne6 to challenge the bishop on g5. That is the classic plan.'],
+      ['Copy safely', 'e4 e5 Nf3 Nc6 Nc3 Nf6 {Develop and attack e4.} Bb5 Bb4 {Answer in kind: your bishop looks at the other knight.} O-O O-O d3 d6 {Protect e5 and free the bishop on c8.} Bg5 Bxc3 {Stop copying here. Otherwise Nd5 hurts.} bxc3 Qe7 {Guard f6 again and prepare to bring the knight to e6.}', 'Play Nd8 and Ne6 to challenge the bishop on g5. That is the classic plan.'],
       ['Scotch Four Knights', 'e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4 Bb4 {Pin the knight that guards e4.} Nxc6 bxc6 Bd3 d5 {Break in the centre before White settles.} exd5 cxd5 O-O O-O Bg5 c6 {Support d5 firmly.}', 'You are equal. Put a rook on b8 or e8 and develop the bishop.'],
       ['Italian Four Knights', 'e4 e5 Nf3 Nc6 Nc3 Nf6 Bc4 Nxe4 {A small trick worth knowing. You get the piece back.} Nxe4 d5 {The fork. The pawn attacks the bishop and the knight.} Bd3 dxe4 Bxe4 Bd6', 'You have a pawn in the centre and easy development. Castle next.'],
     ] },

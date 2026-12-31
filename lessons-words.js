@@ -76,7 +76,7 @@ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3|From here the bishop looks at f7
 e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4|White opens the centre while the black king is still there.
 e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3|The bishop steps back and looks at d5 and f7.
 e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3|It gives the bishop a way back to c2 and guards d4.
-e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Nbd2 O-O Bc2|The bishop joins the attack on the knight and looks at h7.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Nbd2 O-O Bc2|The bishop joins the attack on the knight in the centre.
 e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 Nbd2 Nc5|The knight avoids the trade and goes after the bishop.
 e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 d3 Qf6 Nbd2 Ne7 Re1|The rook backs up e4 and makes room on f1 for the knight.
 e4 e5 Nf3 Nc6 Bb5 Nf6|The Berlin. Black attacks e4 at once.
@@ -198,10 +198,15 @@ d4 f5 c4 Nf6 g3 e6|Black can now choose between a wall with d5 and a flexible d6
 d4 f5 c4 Nf6 g3 e6 Bg2|The bishop looks at e4 and d5 from far away.
 d4 f5 c4 Nf6 g3 e6 Bg2 d5 Nf3 c6 O-O Bd6 b3 Qe7|Black stops Ba3, which would trade the good bishop.
 d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 a5 Re1|White prepares e4.
-d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 a5 Re1 Ne4 Qc2 Nxc3 Qxc3 Bf6|The bishop looks at the queen down the long diagonal and supports e5.
-d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 Ne4 Qc2 Nxc3 Qxc3 Bf6|The bishop looks at the queen down the long diagonal and supports e5.
+d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 a5 Re1 Ne4 Qc2 Nxc3 Qxc3 Bf6|The bishop looks towards the queen down the long diagonal and supports e5.
+d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 Ne4 Qc2 Nxc3 Qxc3 Bf6|The bishop looks towards the queen down the long diagonal and supports e5.
 d4 e6 c4|White takes the whole space, and Black still hides the plan.
 d4 e6 c4 Bb4 Nc3 c5 d5 Bxc3 bxc3 Qa5 Bd2 Nf6 f3|White guards e4 and wants to build a big centre.
+d4 d5 c4 dxc4 Nf3 a6|Black prepares b5 to hold on to the pawn.
+d4 Nf6 Nc3 d5 Bg5 Nbd7 f3|White prepares e4 with a pawn behind it.
+d4 Nf6 Nf3 g6 Nc3 d5 Bf4 Bg7 Nb5|Knight and bishop attack c7 together.
+d4 Nf6 Nf3 g6 Nc3 d5 Bf4 Bg7 Nb5 Na6 e3 O-O Be2 c6 Nc3 Nh5 Be5|The bishop steps into the centre and offers a trade.
+e4 d6 d4 Nf6 Nc3 Nbd7 Nf3 g6 Be2 Bg7 O-O O-O Re1 e5 Bf1|The bishop clears the file for the rook behind it.
 d4 b5 e4 Bb7 Bxb5 Bxe4 Nf3 e6 O-O Nf6 Nc3 Bb7|The bishop steps back and keeps the long diagonal.
 d4 Na6 e4 c6 Nf3 d5 e5 Bg4 Be2 e6 O-O Nc7|The knight leaves the edge and supports c5 and b5.
 d4 Nc6 d5 Nb8 e4 d6 Nf3 Nf6 Nc3 g6 Be2 Bg7 O-O O-O Re1|The rook backs up e4 and prepares e5.

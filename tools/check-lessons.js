@@ -1,12 +1,12 @@
 // Plays through every opening lesson with Stockfish and reports student moves that give something
-// away, and lines that end badly for the student. Usage: node tools/check-lessons.js [lesson ids, with commas]
+// away, and lines that end badly for the student. Usage: node tools/check-lessons.js [lesson ids, with commas] [learn or defend]
 import { Chess, START, uci } from '../chess.js';
 import { Stockfish } from '../stockfish.js';
 import { LESSONS, course } from '../lessons.js';
 import { cpus } from 'node:os';
 
 const only = process.argv[2]?.split(','), spots = new Map(), jobs = [];
-for (const o of LESSONS) for (const mode of ['learn', 'defend']) {
+for (const o of LESSONS) for (const mode of process.argv[3] ? [process.argv[3]] : ['learn', 'defend']) {
   const c = (!only || only.includes(o.id)) && course(o.id, mode);
   if (!c) continue;
   for (const l of c.lines) {

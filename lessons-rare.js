@@ -39,7 +39,7 @@ export const RARE = [
     about: 'A quiet pawn move that lets Black begin. You then play a black opening with an extra move, which is a clever way to get a position you know.',
     ideas: ['Set up a King’s Indian or a Pirc with an extra move.', 'Bishop to g2 and castle.', 'Hit the centre with c4 or e4.'],
     learn: [
-      ['Black plays e5', 'd3 {Open the way for the bishop on c1.} e5 Nf3 {Attack the pawn.} Nc6 g3 {The bishop belongs on g2.} d5 Bg2 {Look at d5.} Nf6 O-O Be7 c4 {Attack the centre from the side.} d4 b4', 'If Black takes on b4, Nxe5 follows. Push the queenside pawns.'],
+      ['Black plays e5', 'd3 {Open the way for the bishop on c1.} e5 Nf3 {Attack the pawn.} Nc6 g3 {The bishop belongs on g2.} d5 Bg2 {Behind the knight for now. The diagonal opens later.} Nf6 O-O Be7 c4 {Attack the centre from the side.} d4 b4', 'If Black takes on b4, Nxe5 follows. Push the queenside pawns.'],
       ['Black plays d5', 'd3 d5 Nf3 {Stop e5 for now.} Nf6 g3 g6 Bg2 Bg7 O-O O-O Nbd2 {Prepare e4.} c5 e4 {Your share of the centre.}', 'You have a King’s Indian Attack. Play Re1 and e5, then attack on the kingside.'],
     ],
     defend: [
@@ -84,7 +84,7 @@ export const RARE = [
       ['Black plays d5', 'a4 d5 d4 {Hold the balance in the centre.} Nf6 Nf3 e6 Bf4 {Develop.} c5 e3 Nc6 c3', 'The London setup is safe here. The square b5 is a good spot for a bishop.'],
     ],
     defend: [
-      ['Take the centre', 'a4 e5 {Take space where it matters.} e4 Nf6 {Attack e4.} Nc3 Bb4 {Pin the knight. White cannot chase the bishop with a3 any more.} Nf3 O-O {Castle. White has not started yet.} Nxe5 Re8 {Win the pawn back.}', 'Play d6 and take on e4. You are ahead in development.'],
+      ['Take the centre', 'a4 e5 {Take space where it matters.} e4 Nf6 {Attack e4.} Nc3 Bb4 {Attack the knight that guards e4. White cannot chase the bishop with a3 any more.} Nf3 O-O {Castle. White has not started yet.} Nxe5 Re8 {Win the pawn back.}', 'Play d6 and take on e4. You are ahead in development.'],
       ['The rook lift', 'a4 e5 Ra3 {White wants to bring the rook out over the third row.} Bxa3 {But a bishop is watching.} Nxa3 d5 {You are up a rook for a bishop and own the centre.}', 'Develop simply with Nf6 and castle.'],
     ] },
   { id: 'kadas', name: 'Kádas Opening', side: 'w', section: 'rare', level: 2, key: 'h4',
@@ -209,7 +209,7 @@ export const RARE = [
       ['Like a Sicilian', 'e4 h6 Nf3 c5 {Now a Sicilian.} d4 cxd4 {Trade a side pawn for a centre pawn.} Nxd4 Nf6 {Attack e4.} Nc3 d6 {Hold e5.} Be2 e5 {Take space. The knight cannot go to g5 or be helped by a bishop there.} Nb3 Be7', 'Castle and play Be6. The move h6 fits well with e5 in the Sicilian.'],
     ],
     defend: [
-      ['Take the centre', 'e4 h6 d4 {Take what Black leaves you.} e6 Nf3 {Develop.} d5 Bd3 {Guard e4 and look at h7.} dxe4 Bxe4 Nf6 Bd3 {The bishop keeps its diagonal.} c5 O-O {You are ahead in development.}', 'Play Re1 and Qe2. Later a sacrifice on h6 can come into the game.'],
+      ['Take the centre', 'e4 h6 d4 {Take what Black leaves you.} e6 Nf3 {Develop.} d5 Bd3 {Guard e4.} dxe4 Bxe4 Nf6 Bd3 {The bishop keeps its diagonal.} c5 O-O {You are ahead in development.}', 'Play Re1 and Qe2. Later a sacrifice on h6 can come into the game.'],
     ] },
   { id: 'goldsmith', name: 'Goldsmith Defence', side: 'b', section: 'rare', level: 3, risky: true, key: 'e4 h5',
     about: 'The h-pawn runs two steps on move one. It weakens your king’s side for good. The one idea behind it: a bishop on g4 can no longer be chased with h3 and g4.',
@@ -259,7 +259,7 @@ export const RARE = [
       ['White develops first', 'e4 f6 Nc3 Nh6 d4 Nf7 Nf3 e6 {Always the same setup.} Bd3 Bb4 {Pin the knight and trade it.} O-O Bxc3 bxc3 d6', 'Castle and play b6 with Ba6. White has the bishops, you have a solid wall.'],
     ],
     defend: [
-      ['Centre and development', 'e4 f6 d4 {Take the centre.} e6 Nc3 {Develop.} d5 Nf3 Bb4 Bd3 {Guard e4 and look at h7.} Ne7 O-O {Your king is safe.} Bxc3 bxc3', 'Play exd5 and Re1, and aim at the weak square e6.'],
+      ['Centre and development', 'e4 f6 d4 {Take the centre.} e6 Nc3 {Develop.} d5 Nf3 Bb4 Bd3 {Guard e4.} Ne7 O-O {Your king is safe.} Bxc3 bxc3', 'Play exd5 and Re1, and aim at the weak square e6.'],
     ] },
   { id: 'friedfox', name: 'Fried Fox Defence', side: 'b', section: 'rare', level: 3, risky: true, joke: true, key: 'e4 f6 d4 Kf7',
     about: 'The black cousin of the Bongcloud. First you weaken the king, then you walk it out. It is as bad as it looks, and it is only for laughs with friends.',
@@ -307,7 +307,7 @@ export const RARE = [
     ideas: ['Bishop on c5: it points at f2.', 'Trade on c6 towards your bishops.', 'Castle long and attack.'],
     learn: [
       ['White takes twice', 'e4 e5 Nf3 Bc5 {Leave the pawn and look at f2.} Nxe5 Nc6 {Offer a trade.} Nxc6 dxc6 {Open the way for the other bishop. It is a Stafford Gambit with the knight at home.} Nc3 Be6 {Take c4 away from White’s bishop.} d3 Qe7 {Clear the way to castle long.} Be3 O-O-O {Your rook looks down the open file.}', 'You are a pawn down with active pieces. Play f5 or h5 and attack.'],
-      ['White steps back', 'e4 e5 Nf3 Bc5 Nxe5 Nc6 Nf3 d5 {Open the centre while White is moving one knight around.} exd5 Qxd5 {Your queen stands in the middle and looks at g2.} Be2 Nd4 {Attack the bishop and c2.} Nxd4 Qxd4 {Now f2 is in danger.} O-O Nf6', 'Castle and play Bd6 or Ng4. You have quick development for the pawn.'],
+      ['White steps back', 'e4 e5 Nf3 Bc5 Nxe5 Nc6 Nf3 d5 {Open the centre while White is moving one knight around.} exd5 Qxd5 {Your queen stands in the middle, and only the knight on f3 covers g2.} Be2 Nd4 {Attack the bishop and c2.} Nxd4 Qxd4 {Now f2 is in danger.} O-O Nf6', 'Castle and play Bd6 or Ng4. You have quick development for the pawn.'],
     ],
     defend: [
       ['Take and guard f2', 'e4 e5 Nf3 Bc5 Nxe5 {Take it.} Nc6 Nxc6 {Trade the attacked knight.} dxc6 Qf3 {Guard f2 and e4 at once. The mate threats are over.} Nf6 h3 {Keep pieces off g4.} O-O Be2', 'Play d3 and castle. You are a healthy pawn up.'],
