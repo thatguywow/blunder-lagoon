@@ -10,6 +10,7 @@ import { numberedLine } from './coach.js';
 import { drillGame, drillHint, drillOn, endDrill, leaveDrill } from './drill.js';
 import { endLesson, lessonBack, lessonHint, lessonShow, openLesson } from './lesson.js';
 import { showTimes } from './menus.js';
+import { keepBack } from './back.js';
 import { keepPresses } from './press.js';
 import { endReview, nextKey, startWalk, toSummary } from './recap.js';
 import { draw, open, setPref } from './screens.js';
@@ -87,6 +88,23 @@ for (const b of document.querySelectorAll('#rail [data-go]')) {
   // Play goes back to a running game first, and from there to the bots.
   b.onclick = () => (b.dataset.go === 'bots' && screen !== 'game' && screen !== 'options' && running(G) ? (set({ review: null }), open('game')) : open(b.dataset.go));
 }
+// The browser's back button and the phone's back gesture do what the arrow in the title does, page by page.
+const openDialog = () => document.querySelector('dialog[open]'), menuSteps = () => (running(G) ? 2 : 1); // a menu page without an arrow leads to a running game first
+const stepsFrom = (page) => (page === 'bots' ? 0 : page === 'options' ? 1 : page === 'lesson' ? 2 + menuSteps() : page === 'drill' ? 1 + menuSteps()
+  : page === 'game' ? (review === 'walk' ? 2 + menuSteps() : review || S?.free ? 1 + menuSteps() : 1) : from ? 1 + stepsFrom(from) : menuSteps());
+const syncBack = keepBack({
+  history, on: (...x) => addEventListener(...x), steps: () => stepsFrom(screen) + (openDialog() ? 1 : 0),
+  step() {
+    const d = openDialog(), was = screen;
+    if (d) d.close();
+    else if (was === 'bots') return false;
+    else if ($('titleBack').hidden) document.querySelector('#rail [data-go=bots]').click();
+    else $('titleBack').click();
+    if (was === 'game' && screen === 'games') { set({ from: null }); draw(); } // on to the first page next, not to the same board again
+    return true;
+  },
+});
+new MutationObserver(syncBack).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] }); // a game that starts opens its page by itself
 // On a phone these sit behind the button at the top right.
 $('titleMenu').innerHTML = ICON.menu; $('titleMenu').onclick = () => { $('menuList').children[1].lastChild.textContent = prefs.sound ? 'Turn sound off' : 'Turn sound on'; $('menuDlg').showModal(); };
 $('menuList').replaceChildren(...[['flip', 'Flip the board', () => $('flip').click()], ['sound', 'Sound on or off', () => $('mute').click()], ['download', 'Download as PGN', () => $('download').click()], ['play', 'New game', () => open('bots')], ['gear', 'Settings', () => open('settings')]].map(([i, words, fn]) => { const b = el(`<button>${ICON[i]}<span>${words}</span></button>`); b.onclick = () => { $('menuDlg').close(); fn(); }; return b; }));

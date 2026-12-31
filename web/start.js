@@ -72,13 +72,3 @@ if (navigator.serviceWorker) try {
   reg.addEventListener('updatefound', watch); watch(); swap();
   document.addEventListener('visibilitychange', () => { if (document.hidden) swap(); else reg.update().catch(() => {}); });
 } catch (e) { console.error(e); } // then it only works online
-
-// ---------- the phone's back button, when installed: one step back instead of closing the app ----------
-if (matchMedia('(display-mode: standalone)').matches) {
-  const guard = () => { if (history.state !== 'in') history.pushState('in', ''); };
-  addEventListener('click', (e) => { if (e.isTrusted) guard(); }); // browsers only count steps that follow a touch
-  addEventListener('popstate', () => {
-    const back = document.getElementById('titleBack');
-    if (dialog()) dialog().close(); else if (screen() !== 'bots' && !back.hidden) back.click(); else if (screen() !== 'bots') document.querySelector('#rail [data-go=bots]').click(); else history.back();
-  });
-}

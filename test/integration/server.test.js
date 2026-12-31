@@ -38,7 +38,7 @@ const until = async (ok) => { for (let i = 0; i < 200; i++) { const v = await vi
 test('Stockfish replies by itself and moves are graded', async () => {
   assert.equal((await post('player/move', { move: 'e2e5' })).code, 400);
   assert.equal((await post('player/move', { move: 'e2e4' })).code, 200);
-  assert.equal((await post('player/move', { move: 'd2d4' })).code, 400); // not their turn
+  assert.equal((await post('player/move', { move: 'e7e5' })).code, 400); // not their turn, and not their pawn if the answer came at once
   const v = await until((x) => x.moves.length === 2 && x.evals.every(Boolean));
   assert.equal(v.moves[1].by, 'rival'); assert.equal(v.turn, 'w'); assert.ok(v.best.uci);
   assert.equal(v.grades[0].cls, 'book'); assert.match(v.grades[0].text, /King’s Pawn Game/);
