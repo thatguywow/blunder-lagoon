@@ -84,12 +84,13 @@ export function lessonHint() { if (L.stage !== 'recall' || !myTurn()) return; L.
 const wanted = () => (L && ['learn', 'recall'].includes(L.stage) && S.turn === S.you && L.i < lineNow().moves.length ? uci(new Chess(S.fens.at(-1)).parse(lineNow().moves[L.i])) : null);
 export function lessonArrows() { const w = wanted(); return w && (L.stage === 'learn' || L.hint > 1) ? [[w.slice(0, 2), w.slice(2, 4), ARROW.best, .9]] : []; }
 export function lessonMarks() { const w = L && L.stage === 'recall' && L.hint === 1 && wanted(); return w ? [w.slice(0, 2)] : []; }
-// Why the move at index i of this line is played: the lesson's own words, or what the position shows.
-function why(i) {
-  const c = course(L.id, L.mode), { moves } = c.lines[L.line], said = c.note(moves.slice(0, i + 1)); if (said) return said;
-  const g = new Chess(START); let prev; for (let k = 0; k < i; k++) { const x = g.parse(moves[k]); prev = moves[k].includes('x') ? uci(x) : undefined; g.make(x); }
-  return vary(describe(g.fen(), uci(g.parse(moves[i])), c.side === 'w' ? 0 : 1, prev), moves.slice(0, i + 1).join()).replace(/'/g, '’');
+// Why the last of these moves is played: the lesson's own words, or what the position shows.
+function whyMove(c, moves) {
+  const said = c.note(moves); if (said) return said;
+  const g = new Chess(START), last = moves.length - 1; let prev; for (let k = 0; k < last; k++) { const x = g.parse(moves[k]); prev = moves[k].includes('x') ? uci(x) : undefined; g.make(x); }
+  return vary(describe(g.fen(), uci(g.parse(moves[last])), c.side === 'w' ? 0 : 1, prev), moves.join()).replace(/'/g, '’');
 }
+const why = (i) => whyMove(course(L.id, L.mode), lineNow().moves.slice(0, i + 1));
 function lessonWords() { // { head, text: [html-free paragraphs], mood }
   const o = lessonOf(L.id), c = course(L.id, L.mode), l = lineNow(), n = c.lines.length, us = c.side === 'w' ? 'White' : 'Black';
   if (L.stage === 'intro') return L.mode === 'learn' ? { head: `You play ${us}`, text: [o.about], ideas: o.ideas } : { head: `Meeting it as ${us}`, text: [MEET[o.id]], ideas: [] };
@@ -170,15 +171,16 @@ function lessonLine() { // the lesson line this game followed longest
 }
 export function coachHelp(kind) {
   const book = coachBook(), c = course(S.lesson.id, S.lesson.mode);
-  if (kind === 'remind' && book.length) { const why2 = c.note([...S.moves.map((m) => m.san), book[0]]); return `The lesson move is ${book[0]}. ${why2}`.trim(); }
+  if (kind === 'remind' && book.length) return `The lesson move is ${book[0]}. ${whyMove(c, [...S.moves.map((m) => m.san), book[0]])}`.trim();
   return lessonLine()[1].next;
 }
+const RIGHT = ['That is the lesson move. What comes next?', 'Right. And now?', 'Just as we practised. Your move.', 'Well remembered. Go on.', 'Good. Think of the plan, then move.', 'Exactly. You know this one.', 'That is it. Look at my move and answer it.'];
 export function coachNudge() { // true when the coach had something to say about the lesson
   const n = S.moves.length; if (S.turn !== S.you || !n) return false;
   const key = `${S.id} ${n}`; if (talk.nudged === key) return true;
   const { id, mode } = S.lesson, sans = S.moves.map((m) => m.san), mine = S.moves.findLastIndex((m) => m.by === 'you'), before = mine >= 0 ? bookMoves(id, mode, sans.slice(0, mine)) : [];
   if (before.length && !before.includes(sans[mine])) { talk.nudged = key; talk.mood = 'flat'; sayText(`In the lesson we played ${before[0]} here. Now you are on your own, so use the ideas.`); return true; }
-  if (coachBook().length) { talk.nudged = key; talk.mood = 'happy'; if (mine >= 0) sayText(['That is the lesson move. What comes next?', 'Right. And now?', 'Just as we practised. Your move.'][n % 3]); return true; }
+  if (coachBook().length) { talk.nudged = key; talk.mood = 'happy'; if (mine >= 0) sayText(RIGHT[(n >> 1) % RIGHT.length]); return true; }
   if (mine >= 0 && before.includes(sans[mine])) { talk.nudged = key; talk.mood = 'joy'; sayText(`That was the lesson, and you knew it. ${lessonLine()[1].next}`); return true; }
   if (mine >= 0 && n > 1 && bookMoves(id, mode, sans.slice(0, n - 1)).length) { talk.nudged = key; return true; }
   return false;
