@@ -54,6 +54,14 @@ test('a rating that hangs on a hair is decided by comparing the two moves in one
   // A comparison for a move that was taken back says nothing about another one.
   const r = make([...ODD, 'd4'], [30, 30, 30, 30, 30, -10], { 4: [['e4', 30]] }); r.game.evals[4].duel = { move: 'b2b3', top: { cp: 30 }, other: { cp: -900 } }; assert.equal(cls(r).at(-1), 'good');
 });
+test('while a game is looked at from its end, a new rating makes only a few others start over', () => {
+  const sans = 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7 c4 c6 cxb5 axb5 Nc3 Bb7 Bg5 b4 Nb1 h6 Bh4 c5 dxe5 Nxe4 Bxe7 Qxe7 exd6 Qf6 Nbd2 Nxd6'.split(' ');
+  const { game, fens } = make(sans, sans.map((_, i) => 30 + (i * 37) % 50).concat(20)), all = game.evals, late = new Grader(), once = new Grader(); let worked = 0;
+  const work = late.work; late.work = function (...a) { worked++; return work.apply(this, a); };
+  game.evals = []; for (let p = all.length - 1; p >= 0; p--) { game.evals[p] = all[p]; late.all(game, fens); }
+  assert.ok(worked < sans.length * 10, `${worked} comments for ${sans.length} moves`);
+  assert.deepEqual(late.all(game, fens), once.all(game, fens)); // and the words are those of a game that was there from the start
+});
 test('great: the one move that wins or holds', () => {
   assert.equal(one('d4', 30, 30, { d4: 30, b3: -300 }), 'great'); assert.equal(one('d4', 400, 400, { d4: 400, b3: 20 }), 'great');
   assert.equal(one('d4', 30, 30, { d4: 30, b3: 0 }), 'best'); // others are as good

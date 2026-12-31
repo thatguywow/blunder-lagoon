@@ -15,6 +15,13 @@ export const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'], FAULTY = BAD.sl
 export const icon = (cls) => `<i style="background:${CLASS[cls][1]};color:${CLASS[cls][3]}">${SIGN[cls]}</i>`;
 export const ARROW = { plain: '#ffaa00', shift: '#81b64c', ctrl: '#eb6150', alt: '#52b0dc', best: '#4be31f', other: '#3f7d3a', threat: '#e0443a' };
 export const $ = (id) => document.getElementById(id), boardEl = $('board'), piecesEl = $('pieces');
+// Fills a box, but only when that changes something, and tells whether it did. What a box was filled with is remembered
+// here and nowhere else: a box that is emptied in another way would stay empty when the same content comes back.
+const filled = new WeakMap();
+export function paint(box, html, key = html) {
+  if (filled.get(box) === key) return false;
+  filled.set(box, key); box.innerHTML = html; return true;
+}
 // ---------- the coach ----------
 export const cap = (w) => w[0].toUpperCase() + w.slice(1);
 export const pct = (x) => (x === null ? '–' : x.toFixed(1));

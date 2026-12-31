@@ -1,6 +1,6 @@
 // Draws the board, the pieces, the arrows, both players and their clocks.
 import { portrait } from './faces.js';
-import { $, ARROW, CLASS, NAME, VALUE, piecesEl, triedAs } from './basics.js';
+import { $, ARROW, CLASS, NAME, VALUE, paint, piecesEl, triedAs } from './basics.js';
 import { SIGN } from './icons.js';
 import { opt, pieceArt, prefs } from './settings.js';
 import { D, FILES, L, S, arrows, clockAt, drag, flipped, grid, hop, hurried, isBlack, live, marks, mine, myTurn, ply, premoves, preview, promoAsk, rdrag, retry, review, rival, sel, sent, set, show, shown, shownGrid, targets, xy } from './state.js';
@@ -83,7 +83,7 @@ export function drawArrows() {
   if (D && !preview() && !drag?.moving) list.push(...drillArrows());
   if (rdrag?.over && rdrag.over !== rdrag.sq) list.push([rdrag.sq, rdrag.over, rdrag.colour]);
   const html = list.map((a) => arrowPath(...a)).join('');
-  if ($('arrows').dataset.html !== html) { $('arrows').dataset.html = html; $('arrows').innerHTML = html; }
+  paint($('arrows'), html);
 }
 export function drawPromo() {
   const box = $('promo'); box.hidden = !promoAsk;
@@ -102,7 +102,7 @@ export function drawSides() {
     const white = (who === 'you') !== (preview() ? opt.colour === 'b' : S.you === 'b'), lead = white ? material : -material;
     const taken = [...'pnbrq'].map((t) => { const p = white ? t : t.toUpperCase(); return Array(Math.max(0, count(start, p) - count(g, p) - (t === 'p' ? promoted(white) : 0))).fill(pieceArt(p)).join(''); }).map((s) => s && `<span>${s}</span>`).join('');
     const html = taken + (lead > 0 ? `<b>+${lead}</b>` : ''), box = $(who + 'Taken');
-    if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+    paint(box, html);
   }
   const r = rival(), bar = $('eval'), e = preview() ? { cp: 0, chance: 50 } : S.evals[ply()] || S.evals.slice(0, ply()).findLast(Boolean);
   $('rivalName').textContent = r.name; $('rivalRating').textContent = r.rating ? `(${r.rating})` : ''; $('youName').textContent = $('meName').textContent = prefs.name;

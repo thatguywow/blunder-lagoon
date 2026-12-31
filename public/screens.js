@@ -5,7 +5,7 @@ import { portrait } from './faces.js';
 import { gift } from './gifts.js';
 import { ICON } from './icons.js';
 import { lesson as lessonOf } from './lessons.js';
-import { $, BAD, CLASS, FAULTY, boardEl, icon, pct } from './basics.js';
+import { $, BAD, CLASS, FAULTY, boardEl, icon, paint, pct } from './basics.js';
 import { keep, prefs } from './settings.js';
 import { D, L, MENU, S, aside, drag, drawnPly, from, live, myTurn, overFor, phone, ply, preview, reached, review, rival, screen, set, shown, waiting } from './state.js';
 import { drawCoach, drawEngine, reasonText } from './coach.js';
@@ -13,7 +13,7 @@ import { ACTS, riding } from './controls.js';
 import { drawBoard, drawClocks, drawPromo, drawSides, myFace } from './drawing.js';
 import { drawDrill, endDrill } from './drill.js';
 import { drawLesson, endLesson } from './lesson.js';
-import { FILL } from './menus.js';
+import { FILL, drawGoing } from './menus.js';
 import { endDrag } from './pointer.js';
 import { drawReview, leftAt, nextKey } from './recap.js';
 import { drawChat, talk } from './talk.js';
@@ -31,7 +31,7 @@ function drawMoves() {
   let rows = ''; for (let i = 0; i < cells.length; i += 2) rows += `<tr><th>${n++}.</th>${cell(cells[i])}${cell(cells[i + 1])}</tr>`;
   if (S.result) rows += `<tr><th></th><td colspan="2" class="res">${S.result.score}</td></tr>`;
   const html = `<table>${rows}</table>`, box = $('moves');
-  const changed = box.dataset.html !== html; if (changed) { box.dataset.html = html; box.innerHTML = html; }
+  const changed = paint(box, html);
   // On a phone a rating that arrives later makes the strip wider, so it moves along again, unless the player is looking through it.
   if (drawnPly !== ply() || (changed && phone.matches && touchedAt !== drawnPly)) {
     set({ drawnPly: ply() });
@@ -46,7 +46,7 @@ function drawMoves() {
 export function draw() {
   if (!S) return;
   showScreen();
-  drawBoard(); drawPromo(); drawSides(); drawClocks(); drawTitle();
+  drawBoard(); drawPromo(); drawSides(); drawClocks(); drawTitle(); if (screen === 'bots') drawGoing();
   if (preview() || L || D) { $('over').hidden = true; if (L) drawLesson(); else if (D) drawDrill(); return; }
   drawChat(); drawCoach(); drawEngine(); drawReview(); drawMoves(); drawActs(); drawOver();
   const name = openingNow(); $('opening').textContent = name || (S.moves.length ? 'Moves' : 'Starting position'); $('opening').toggleAttribute('data-none', !name);
@@ -95,7 +95,7 @@ function drawActs() {
 export function drawOver() {
   const box = $('over'), on = overFor === S.id && S.result && screen === 'game' && !review && live();
   box.hidden = !on; if (!on) return;
-  const draw = S.result.score === '1/2-1/2', won = !draw && (S.result.score === '1-0') === (S.you === 'w'), sum = S.summary, r = rival(), first = won && !!r.gift && !S.guest && S.past !== undefined && !S.past?.prize && S.fens[0] === START, key = `${S.id} ${!!sum} ${first}`;
+  const draw = S.result.score === '1/2-1/2', won = !draw && (S.result.score === '1-0') === (S.you === 'w'), sum = S.summary, r = rival(), first = won && !!r.gift && !S.guest && S.past !== undefined && !S.past?.prize && S.fens[0] === START, key = `${S.id} ${!!sum} ${first} ${prefs.icon} ${prefs.pieces}`;
   if (box.dataset.key === key) return;
   if (box.dataset.key?.split(' ')[0] === S.id) box.style.animation = 'none'; else box.style.animation = '';
   box.dataset.key = key; box.className = won ? 'won' : '';
@@ -111,6 +111,7 @@ const places = {}; // on a phone all screens scroll the same page: each keeps it
 addEventListener('scroll', () => { places[document.body.dataset.screen] = scrollY; }, { passive: true });
 export function showScreen() {
   if (document.body.dataset.screen === screen) return;
+  if (screen !== 'games') set({ picking: false }); // choosing games to delete ends when the list is left, or a press on a game would not open it
   document.body.dataset.screen = screen; if (phone.matches) scrollTo(0, ['settings', 'options'].includes(screen) ? 0 : places[screen] || 0);
 }
 export function open(name) {

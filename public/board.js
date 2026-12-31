@@ -42,7 +42,7 @@ events.onmessage = (e) => {
     if (fresh || back) { set({ at: null, sel: null }); if (drag) endDrag(); }
     if (S.moves.length !== old?.moves.length) set({ arrows: [], marks: [] });
     if (old && !fresh && !S.free && S.moves.length > old.moves.length) moveSound(S.moves.at(-1).san);
-    if (old && !fresh && S.result && !old.result) { sound('end'); setTimeout(() => { set({ overFor: S.id }); drawOver(); }, 700); }
+    if (old && !fresh && S.result && !old.result) { sound('end'); const { id } = S; setTimeout(() => { if (S.id !== id) return; set({ overFor: id }); drawOver(); }, 700); } // another game may be open by then
     // A piece picked up for a premove stays in hand when the turn arrives, unless it was taken.
     if (sel && !mine(shownGrid().get(sel))) { set({ sel: null }); if (drag) endDrag(); }
     if (at !== null && at >= S.fens.length - 1) set({ at: null });
@@ -58,7 +58,7 @@ events.onmessage = (e) => {
   runPremove();
   $('loading')?.remove(); // the page is complete now
 };
-events.addEventListener('checked', (e) => { set({ checks: JSON.parse(e.data).checking }); if (screen === 'practice') FILL.practice(); else if (screen === 'games' && !picking) freshAccuracy(); });
+events.addEventListener('checked', (e) => { set({ checks: JSON.parse(e.data).checking }); if (screen === 'practice' || screen === 'stats') FILL[screen](); else if (screen === 'games' && !picking) freshAccuracy(); });
 events.addEventListener('settings', (e) => { // changed on another page
   let other = false; const news = JSON.parse(e.data);
   for (const part in news) for (const k in news[part]) { const j = JSON.stringify(news[part][k]); if (stored[part][k] === j) continue; stored[part][k] = j; kept[part][k] = news[part][k]; other = true; }

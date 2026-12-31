@@ -134,7 +134,7 @@ const S2 = (i) => lineNow().moves[i];
 export function drawLesson() {
   const o = lessonOf(L.id), c = course(L.id, L.mode), d = done(L.id, L.mode), w = lessonWords(), face2 = $('lessonFace'), us = c.side;
   if (!face2.firstChild) face2.innerHTML = portrait(COACH); face2.firstChild.dataset.mood = w.mood || 'happy';
-  const key = JSON.stringify([L.stage, L.line, L.i, w, d, L.hint]); if ($('lessonSay').dataset.key === key) return;
+  const key = JSON.stringify([L.id, L.mode, L.v?.name, L.stage, L.line, L.i, w, d, L.hint]); if ($('lessonSay').dataset.key === key) return;
   const fresh = $('lessonSay').dataset.text !== w.text.join(); $('lessonSay').dataset.key = key; $('lessonSay').dataset.text = w.text.join();
   const say2 = $('lessonSay'); say2.replaceChildren(el('<h2></h2>'), ...w.text.filter(Boolean).map((t, i) => { const p = document.createElement('p'); p.textContent = t; if (w.last && i === w.text.length - 1) p.className = 'now'; return p; })); say2.firstChild.textContent = w.head;
   if (fresh) { document.querySelector('[data-name=lesson] .flow').scrollTop = 0; // new words start at the top, also when a button further down was pressed
