@@ -34,9 +34,9 @@ function coachWords() {
   const out = { cls: g.cls, e: S.evals[i + 1], head: `${m.san} ${CLASS[g.cls][0]}`, text: [g.text], buttons: [] };
   if (live() && !review) { // while playing: do not give the better move away, and add a word on the reply
     const j = S.moves.length - 1, r = S.moves[j], rg = S.grades[j];
-    if (r.by === 'rival' && j > i) out.text.push(!rg ? `${rival().name} played ${r.san}.` : weak(rg) && rg.cls !== 'inaccuracy' ? `${rival().name} played ${r.san}, and that is a ${rg.cls}. Can you find the best answer?` : `${rival().name} played ${r.san}. ${rg.text}`);
+    if (r.by === 'rival' && j > i) out.text.push(!rg ? `${rival().name} played ${r.san}.` : weak(rg) && rg.cls !== 'inaccuracy' ? `${rival().name} played ${r.san}, and that is a ${rg.cls}. ${rg.clue || ''} Can you find the best answer?`.replace('  ', ' ') : `${rg.text.startsWith(rival().name) ? `Then came ${r.san}` : `${rival().name} played ${r.san}`}. ${rg.text}`);
     if (weak(g)) out.buttons.push(['Try again', takeBack]);
-  } else if (g.tip) out.text.push(g.tip);
+  } else if (g.tip && !g.text.includes('Try ')) out.text.push(g.tip); // the coach just named good moves
   if (show?.text) out.text = [show.text];
   if (!['best', 'brilliant', 'great', 'forced', 'book'].includes(g.cls) && !show?.best) out.buttons.push(['Show best', () => showBest(i)]);
   if (review) {
