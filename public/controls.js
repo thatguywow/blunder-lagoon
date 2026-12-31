@@ -10,6 +10,7 @@ import { numberedLine } from './coach.js';
 import { drillGame, drillHint, drillOn, endDrill, leaveDrill } from './drill.js';
 import { endLesson, lessonBack, lessonHint, lessonShow, openLesson } from './lesson.js';
 import { showTimes } from './menus.js';
+import { keepPresses } from './press.js';
 import { endReview, nextKey, startWalk, toSummary } from './recap.js';
 import { draw, open, setPref } from './screens.js';
 
@@ -33,6 +34,7 @@ async function rideTo(n) {
   if (!riding) delete $('main').dataset.riding;
 }
 export const takeBack = () => { set({ at: null, review: null, retry: null, premoves: [], sent: null, show: null }); send('takeback'); };
+keepPresses();
 $('moves').onclick = (e) => { const p = e.target.closest('button')?.dataset.ply; if (p) go(+p); };
 $('first').onclick = () => go(0); $('prev').onclick = () => go(reached() - 1); $('next').onclick = () => go(reached() + 1); $('end').onclick = () => go(1e9);
 $('flip').onclick = () => { set({ flipped: !flipped }); draw(); };
