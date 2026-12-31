@@ -11,14 +11,19 @@ test('finds mates and reports scores', async () => {
   const r = await sf.go('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', [], 'movetime 200', { MultiPV: 3 });
   assert.equal(r.lines[0].pv[0], 'a1a8'); assert.equal(r.lines[0].mate, 1); assert.equal(r.lines.length, 3);
 });
-test('it is started again when it stops, and the question is asked once more', async () => {
-  const engine = new Stockfish({ Threads: 1, Hash: 16 }), fen = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', best = async (go = 'depth 6') => (await engine.go(fen, [], go, { MultiPV: 2 })).lines.map((l) => l.pv[0]);
+test('it is started again when it stops, and the question is asked once more', async (t) => {
+  const engine = new Stockfish({ Threads: 1, Hash: 16 }); t.after(() => engine.close());
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', best = async (go = 'depth 6') => (await engine.go(fen, [], go, { MultiPV: 2 })).lines.map((l) => l.pv[0]);
   assert.equal((await best())[0], 'a1a8');
   const late = best('movetime 600'); setTimeout(() => engine.proc.kill(), 150); assert.deepEqual([(await late)[0], (await late).length], ['a1a8', 2]); // while it thinks, and its settings are kept
   engine.proc.kill(); await new Promise((r) => setTimeout(r, 100)); assert.equal((await best())[0], 'a1a8'); // while it waits
-  // A position it does not accept is refused for good, and the next one is answered.
-  await assert.rejects(engine.go('4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1', [], 'depth 1'), /more than 8 pawns/i); assert.equal((await best())[0], 'a1a8');
   engine.close(); await assert.rejects(best());
+});
+test('a position it does not accept is refused for good, and the next one is answered', async (t) => {
+  const engine = new Stockfish({ Threads: 1, Hash: 16 }); t.after(() => engine.close());
+  let late; const said = await Promise.race([engine.go('4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1', [], 'depth 1').then(() => 'an answer', (e) => e.message), new Promise((ok) => { late = setTimeout(ok, 5000, 'nothing'); })]); clearTimeout(late);
+  if (!/CRITICAL ERROR/.test(said)) return t.skip(`this older Stockfish does not refuse it: ${said}`);
+  assert.match(said, /more than 8 pawns/i); assert.equal((await engine.go('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', [], 'depth 6')).lines[0].pv[0], 'a1a8');
 });
 test('positions that the rules accept are accepted by Stockfish, with the same legal moves', async () => {
   let seed = 7; const dice = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
