@@ -38,3 +38,23 @@ test('SAN disambiguation, castling, en passant, promotion', () => {
 test('bad FEN is refused', () => {
   for (const f of ['', 'hello', '8/8/8/8/8/8/8/8 w - - 0 1', 'k7/1Q6/8/8/8/8/8/K7 w - - 0 1']) assert.throws(() => new Chess(f));
 });
+test('bishops: a draw only when all of them stand on one colour', () => {
+  const end = (fen) => new Chess(fen).result();
+  const g = new Chess('7k/5K1b/7B/8/8/8/3B4/8 w - - 0 1'); assert.equal(g.result(), null); // two on dark squares, one on light
+  const m = g.parse('h6g7'); assert.equal(g.san(m), 'Bg7#'); g.make(m); assert.deepEqual(g.result(), { score: '1-0', reason: 'checkmate' });
+  assert.equal(end('7k/5K2/7B/8/8/8/3B4/8 w - - 0 1').reason, 'not enough material'); assert.equal(end('6bk/5K2/8/3b4/8/8/8/5B2 w - - 0 1').reason, 'not enough material');
+  for (const fen of ['7k/5K2/7B/8/8/8/2B5/8 w - - 0 1', '7k/5K1n/7B/8/8/8/8/8 w - - 0 1', '7k/5K2/7N/8/8/8/3N4/8 w - - 0 1']) assert.equal(end(fen), null, fen); // mate can still happen
+});
+test('en passant counts for the position only when it may be played', () => {
+  const ep = (fen) => new Chess(fen).fen().split(' ')[3];
+  assert.equal(ep('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2'), 'd6');
+  assert.equal(ep('kn2r3/8/8/3pP3/8/8/8/1N2K3 w - d6 0 2'), '-'); // pinned on the file
+  assert.equal(ep('4k3/8/8/K2pP2r/8/8/8/8 w - d6 0 2'), '-'); // both pawns leave the row, and the rook gives check
+  assert.equal(ep('4k3/8/8/2PpP2r/K7/8/8/8 w - d6 0 2'), 'd6'); assert.equal(ep('kn2r3/8/8/2PpP3/8/8/8/1N2K3 w - d6 0 2'), 'd6'); // the other pawn may
+  assert.equal(ep('4k3/8/8/8/3pP3/8/8/3RK2b b - e3 0 2'), 'e3'); assert.equal(ep('3k4/8/8/8/3pP3/8/8/3RK3 b - e3 0 2'), '-');
+  const g = new Chess('kn2r3/3p4/8/4P3/8/8/8/1N2K3 b - - 0 1'); // the same after a double step in the game itself
+  for (const san of 'd5 Na3 Na6 Nb1 Nb8 Na3 Na6 Nb1 Nb8'.split(' ')) { assert.equal(g.result(), null, san); g.make(g.parse(san)); }
+  assert.equal(g.repeats(), 2); assert.equal(g.result().reason, 'same position three times');
+  const free = new Chess('kn6/3p4/8/4P3/8/8/8/1N2K3 b - - 0 1'); for (const san of 'd5 Na3 Na6 Nb1 Nb8 Na3 Na6 Nb1 Nb8'.split(' ')) free.make(free.parse(san));
+  assert.equal(free.repeats(), 1); // here exd6 was possible the first time
+});
