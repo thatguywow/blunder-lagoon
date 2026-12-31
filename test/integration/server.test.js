@@ -267,6 +267,8 @@ test('settings are kept over a restart and sent with the page', async () => {
   const page = await (await fetch(`http://127.0.0.1:${PORT}/`)).text(), saved = JSON.parse(/id="saved">(.*?)<\/script>/.exec(page)[1]);
   assert.deepEqual([saved.prefs.evalbar, saved.prefs.threats, saved.prefs.name, saved.lessons['italian learn'].seen], [false, true, '</script>', [0]]);
   assert.equal((await post('player/settings', { prefs: { '../x': 1 } })).code, 400);
+  const many = (n) => post('player/settings', { lessons: { 'sicilian named': { seen: Array(n).fill('1c8djdu'), mem: [] } } }); // the named variations of the largest lesson fit
+  assert.equal((await many(400)).code, 200); assert.equal((await many(4000)).code, 400);
 });
 
 test('an analysis board: both sides are moved, and a move from an earlier position replaces the rest', async () => {

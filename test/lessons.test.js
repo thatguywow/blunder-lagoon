@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { LESSONS, SECTIONS, bookMoves, course, levelName } from '../lessons.js';
 import { COMMON, MEET, vary } from '../lessons-words.js';
 import { LINES } from '../opening-lines.js';
-import { search, variations } from '../lessons-find.js';
+import { search, shortCode, variations, warning } from '../lessons-find.js';
+import { WEAK } from '../opening-weak.js';
 import { openings } from '../openings.js';
 import { describe } from '../commentary.js';
 import { Chess, START, uci } from '../chess.js';
@@ -57,6 +58,27 @@ test('named variations are found, each with its moves', () => {
   assert.equal(find('').length, LESSONS.length); assert.deepEqual(find('zzzz'), []); assert.deepEqual(find('siroccopteryx').sort(), ['colle', 'pterodactyl']);
   for (const [t, id] of [['Karpov Variation', 'alekhine'], ['kadas', 'kadas'], ['caro kann', 'carokann'], ["bird's defense", 'birddefence'], ['Center Game', 'centregame'], ['Alekhine: Balogh', 'alekhine'], ['dunst', 'vangeet'], ['mexican', 'blackknightstango'], ['Göring', 'goring'], ['goring', 'goring'], ['open game', 'italian'], ['nimzowitsch larsen', 'larsen']]) assert.ok(find(t).includes(id), `${t}: ${find(t)}`);
   assert.equal(search('ruy')(LESSONS.find((o) => o.id === 'ruy')), ''); const [hit] = search('balogh')(LESSONS.find((o) => o.id === 'alekhine')); assert.deepEqual([hit.name, hit.label, hit.moves], ['Alekhine Defence: Balogh Variation', 'Balogh Variation', 'e4 Nf6 e5 Nd5 d4 d6 Bc4']);
+});
+test('every named variation can be played like a line, and its progress fits in the settings', () => {
+  for (const o of LESSONS) {
+    const list = variations(o.id), mine = course(o.id, 'learn').side === 'w' ? 0 : 1, codes = list.map((v) => shortCode(v.name));
+    for (const v of list) assert.ok(v.moves.split(' ').length > mine, `${o.id}: ${v.name} has no move for the student`);
+    assert.equal(new Set(codes).size, codes.length, o.id); // two variations of a lesson are never taken for each other
+    assert.ok(JSON.stringify({ seen: codes, mem: codes }).length < 20000 && /^[\w -]{1,40}$/.test(`${o.id} named`), o.id); // what the server takes ('player/settings')
+  }
+  assert.equal(shortCode('Alekhine Defence: Balogh Variation'), '1c8djdu'); // saved progress depends on it, so it may never change
+});
+test('the coach warns about named variations that are bad for the student, and only about those', () => {
+  let found = 0;
+  for (const o of LESSONS) for (const v of variations(o.id)) {
+    const w = warning(o.id, v.name), moves = v.moves.split(' '); if (!w) continue; found++; assert.ok(w.worse || w.move !== null);
+    if (w.move !== null) assert.ok(w.move < moves.length && w.move % 2 === (course(o.id, 'learn').side === 'w' ? 0 : 1), `${v.name}: ${w.move} is not the student's move`);
+  }
+  assert.equal(found, WEAK.trim().split(/\s+/).length); assert.ok(found > 50 && found < 300, String(found)); // every entry belongs to a variation
+  const at = (id, name) => { const w = warning(id, name); return w && [w.move === null ? '' : variations(id).find((v) => v.name === name).moves.split(' ')[w.move], w.worse]; };
+  assert.deepEqual(at('openspanish', 'Ruy Lopez: Open, Tarrasch Trap'), ['Qd7', true]); // the student walks into the trap here
+  assert.deepEqual(at('carokann', 'Caro-Kann Defence: Massachusetts Defence'), ['f5', true]);
+  for (const [id, name] of [['alekhine', 'Alekhine Defence: Balogh Variation'], ['italian', 'Italian Game'], ['ruy', 'Ruy Lopez: Morphy Defence']]) assert.equal(at(id, name), null, name);
 });
 test('every named line can be played, and no position has two names', () => {
   const at = new Map(); for (const l of LINES) { const g = new Chess(START); for (const m of l.moves.split(' ')) { const x = g.parse(m); assert.ok(x, `${l.name}: ${m}`); g.make(x); } if (l.also) continue; const k = `${g.lo} ${g.hi}`; assert.ok(!at.has(k) || at.get(k) === l.name, `${l.name} and ${at.get(k)}`); at.set(k, l.name); }

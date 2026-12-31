@@ -554,7 +554,7 @@ const actions = {
   'player/settings': (input) => {
     const news = {};
     for (const k in choices) for (const [name, value] of Object.entries(input[k] || {})) {
-      need(/^[\w -]{1,40}$/.test(name) && !['__proto__', 'constructor', 'prototype'].includes(name) && JSON.stringify(value ?? null).length < 2000, 'That setting cannot be saved.');
+      need(/^[\w -]{1,40}$/.test(name) && !['__proto__', 'constructor', 'prototype'].includes(name) && JSON.stringify(value ?? null).length < 20000, 'That setting cannot be saved.');
       choices[k][name] = value; (news[k] ??= {})[name] = value;
     }
     store(CHOICES, () => JSON.stringify(choices));
@@ -585,7 +585,7 @@ async function body(req, most) {
 }
 const JS = 'text/javascript', PAGES = { '/': ['public/index.html', 'text/html'], '/style.css': ['public/style.css', 'text/css'] };
 for (const f of fs.readdirSync(path.join(ROOT, 'public'))) if (f.endsWith('.js')) PAGES[`/${f}`] = [`public/${f}`, JS];
-for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-black', 'lessons-find', 'lessons-more', 'lessons-rare', 'lessons-white', 'lessons-words', 'opening-lines', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
+for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-black', 'lessons-find', 'lessons-more', 'lessons-rare', 'lessons-white', 'lessons-words', 'opening-lines', 'opening-weak', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
 const server = http.createServer(async (req, res) => {
   try {
     // Only this computer, and only our own page: other sites cannot drive the board.
