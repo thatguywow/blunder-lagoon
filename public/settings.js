@@ -1,8 +1,14 @@
 // What the player chose: kept by the chess server, so it is the same after a refresh and in every browser.
-import { SETS, THEMES, artDefs, grain, pieceArt as drawPiece } from './pieces.js';
+import { SETS, THEMES, artDefs, grain, pieceArt as drawPiece, pieceFile } from './pieces.js';
 import { $ } from './basics.js';
 
 export const pieceArt = (p, set = prefs.pieces, attrs = '') => drawPiece(p, set, attrs);
+const pictures = new Map(); // of the pieces on small boards, made when a set is used for the first time
+export function pieceUrl(p) {
+  const key = prefs.pieces + p;
+  if (!pictures.has(key)) { const im = new Image(); im.src = URL.createObjectURL(new Blob([pieceFile(p, prefs.pieces)], { type: 'image/svg+xml' })); pictures.set(key, im); }
+  return pictures.get(key).src;
+}
 export const prefs = { theme: 'lagoon', pieces: 'lagoon', coords: true, evalbar: true, legal: true, sound: true, autoqueen: false, grades: true, premove: true, voice: false, chat: true, threats: false, suggest: false, engine: false, speed: 'normal', playon: true, faults: 'all', name: 'You', icon: 'n', accounts: [], handles: [], look: 0, openings: 'all' };
 export const opt = { bot: 'mabel', colour: 'w', time: null, start: 'standard', fen: '' }; // for the next game
 export const progress = {}; // opening lessons: { 'italian learn': { seen: [line numbers], mem: [] } }

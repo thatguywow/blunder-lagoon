@@ -4,7 +4,7 @@ import { Chess, uci } from './chess.js';
 import { portrait } from './faces.js';
 import { ICON } from './icons.js';
 import { $, ARROW, CLASS, el, icon, praise, triedAs } from './basics.js';
-import { keep, pieceArt, prefs } from './settings.js';
+import { keep, pieceUrl, prefs } from './settings.js';
 import { D, FILES, G, S, at, checks, drag, grid, playerOf, review, set, spots } from './state.js';
 import { moveSound, sound } from './sound.js';
 import { call, toast } from './actions.js';
@@ -181,5 +181,5 @@ export function drawDrill() {
 export function mini(fen, black, last) { // a small still board
   const spot = (sq) => { const f = FILES.indexOf(sq[0]), r = sq[1] - 1; return black ? [7 - f, r] : [f, 7 - r]; };
   const dark = Array.from({ length: 32 }, (_, i) => { const y = i >> 2, x = (i % 4) * 2 + 1 - (y % 2); return `M${x} ${y}h1v1h-1z`; }).join('');
-  return `<svg class="mini" data-theme="${prefs.theme}" viewBox="0 0 8 8" aria-hidden="true"><path fill="var(--light)" d="M0 0h8v8H0z"/><path fill="var(--dark)" d="${dark}"/>${last ? [last.slice(0, 2), last.slice(2, 4)].map((q) => { const [x, y] = spot(q); return `<rect x="${x}" y="${y}" width="1" height="1" fill="rgb(var(--hi))" opacity=".5"/>`; }).join('') : ''}${[...grid(fen)].map(([q, p]) => { const [x, y] = spot(q); return pieceArt(p, prefs.pieces, `x="${x}" y="${y}" width="1" height="1"`); }).join('')}</svg>`;
+  return `<svg class="mini" data-theme="${prefs.theme}" viewBox="0 0 8 8" aria-hidden="true"><path fill="var(--light)" d="M0 0h8v8H0z"/><path fill="var(--dark)" d="${dark}"/>${last ? [last.slice(0, 2), last.slice(2, 4)].map((q) => { const [x, y] = spot(q); return `<rect x="${x}" y="${y}" width="1" height="1" fill="rgb(var(--hi))" opacity=".5"/>`; }).join('') : ''}${[...grid(fen)].map(([q, p]) => { const [x, y] = spot(q); return `<image href="${pieceUrl(p)}" x="${x}" y="${y}" width="1" height="1"/>`; }).join('')}</svg>`;
 }

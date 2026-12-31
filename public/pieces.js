@@ -63,7 +63,11 @@ function draw(set, id, t, white) {
   const dark = !shade ? '' : plane ? `<path d="${plane}" fill="${shade}"/><path clip-path="url(#cut-${t})" d="M22.5 35.5h14v6h-14z" fill="${shade}"/>` : `<path clip-path="url(#cut-${t})" d="M22.5 0H45v45H22.5z" fill="${shade}"/>`;
   return `${grad}<g id="${id}" stroke-linejoin="round" stroke-linecap="round">${s.edge ? `<g fill="${edge}" stroke="${edge}" stroke-width="${s.edge * 2}">${body}</g>` : ''}<g fill="${paint}"${s.seams ? ` stroke="${edge}" stroke-width="${s.seams}"` : ''}>${body}</g>${dark}<path d="${lines}" fill="none" stroke="${line}" stroke-width="${s.line || 1.3}"/>${eye ? `<path d="${eye}" fill="${line}"/>` : ''}</g>`;
 }
-export const artDefs = () => Object.keys(T).map((t) => `<clipPath id="cut-${t}">${T[t][0].map((d) => `<path d="${d}"/>`).join('')}</clipPath>`).join('')
+const cut = (t) => `<clipPath id="cut-${t}">${T[t][0].map((d) => `<path d="${d}"/>`).join('')}</clipPath>`;
+// One piece as a picture of its own. The small boards of a list use it: to the page each piece on them is one
+// element then, not the dozen shapes it is made of.
+export const pieceFile = (p, set) => { const t = p.toLowerCase(), s = SETS[set] ? set : 'lagoon'; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">${SETS[s].shade ? `<defs>${cut(t)}</defs>` : ''}${draw(s, 'p', t, p !== t)}</svg>`; };
+export const artDefs = () => Object.keys(T).map(cut).join('')
   + Object.keys(SETS).flatMap((set) => [...'pnbrqk'].flatMap((t) => [draw(set, `${set}-w${t}`, t, true), draw(set, `${set}-b${t}`, t, false)])).join('');
 export const pieceArt = (p, set, attrs = '') => { const t = p.toLowerCase(); return `<svg viewBox="0 0 45 45" ${attrs}><use href="#${SETS[set] ? set : 'lagoon'}-${p === t ? 'b' : 'w'}${t}"/></svg>`; };
 

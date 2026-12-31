@@ -12,6 +12,7 @@ import { keep, prefs, progress } from './settings.js';
 import { G, L, S, drag, grid, myTurn, set } from './state.js';
 import { moveSound, sound } from './sound.js';
 import { toast } from './actions.js';
+import { drawSoon, tellLearned } from './cards.js';
 import { numberedLine, speakable } from './coach.js';
 import { startGame } from './controls.js';
 import { endDrill, mini } from './drill.js';
@@ -167,6 +168,12 @@ export function drawLesson() {
   $('lessonMore').replaceChildren(...sheet, ...ideas, el(`<h3>${L.mode === 'learn' ? `Lines, you play ${us === 'w' ? 'White' : 'Black'}` : `Defence lines, you play ${us === 'w' ? 'White' : 'Black'}`}</h3>`), lines, more);
 }
 const soft = (name) => name.replace(/(Hyper|Konstantino|Counter|Frankenstein-|Weiden)(?=[a-zA-Z])/g, '$1\u00ad'); // where a long name may break on a narrow card
+// The list stays until the filter, the search or the look changes.
+const built = { key: '', cards: new Map(), stop: null };
+const learned = (o) => { // the words below a card, and how much of its bar is full
+  const parts = ['learn', 'defend'].filter((m) => o[m]), total = parts.reduce((n, m) => n + course(o.id, m).lines.length, 0), seen = parts.reduce((n, m) => n + done(o.id, m).seen.length, 0);
+  return [`${levelName(o)}${o.risky ? ', risky' : ''}, ${seen ? `${seen} of ` : ''}${total} lines`, `${+((100 * seen) / total).toFixed(2)}%`];
+};
 export function fillOpenings() {
   $('openTalk').innerHTML = `${portrait(COACH)}<div class="say">Pick an opening. I show you every move and tell you why we play it.</div>`;
   const list = $('openList'), find = $('openFind');
@@ -174,17 +181,23 @@ export function fillOpenings() {
   if (!kinds[prefs.openings]) prefs.openings = 'all';
   $('openKinds').replaceChildren(...Object.entries(kinds).map(([k, [words]]) => { const b = el(`<button class="${prefs.openings === k ? 'on' : ''}" aria-pressed="${prefs.openings === k}">${words}</button>`); b.onclick = () => { prefs.openings = k; keep(); fillOpenings(); list.scrollTop = 0; }; return b; }));
   const fill = () => {
+    const key = JSON.stringify([prefs.openings, find.value, prefs.theme, prefs.pieces]); if (built.key === key) return tellLearned(built.cards, learned);
+    built.stop?.(); built.key = key; built.cards = new Map(); const boards = new Map();
     // Lessons found by their own name or lines come first, then those that hold a variation of that name.
     const found = search(find.value), here = LESSONS.filter((o) => kinds[prefs.openings][1](o) && found(o) !== null), own = (o) => found(o) === '';
-    const card = (o, moves, name, small, bar, fn) => { const g = new Chess(START); let last; for (const m of moves) { const x = g.parse(m); last = uci(x); g.make(x); } const b = el(`<button>${mini(g.fen(), o.side === 'b', last)}<div>${soft(name)}</div><small>${small}</small>${bar}</button>`); b.onclick = fn; return b; };
+    const card = (o, moves, name, small, bar, fn) => {
+      const b = el(`<button>${mini('8/8/8/8/8/8/8/8')}<div>${soft(name)}</div><small>${small}</small>${bar}</button>`); b.onclick = fn;
+      boards.set(b, () => { const g = new Chess(START); let last; for (const m of moves) { const x = g.parse(m); last = uci(x); g.make(x); } b.firstElementChild.outerHTML = mini(g.fen(), o.side === 'b', last); });
+      return b;
+    };
     const whole = (o) => {
-      const parts = ['learn', 'defend'].filter((m) => o[m]), total = parts.reduce((n, m) => n + course(o.id, m).lines.length, 0), seen = parts.reduce((n, m) => n + done(o.id, m).seen.length, 0);
-      const b = card(o, keyMoves(o), o.name, `${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}`, `<span class="prog"><b style="width:${(100 * seen) / total}%"></b></span>`, () => openLesson(o.id, 'learn')); b.dataset.open = o.id; return b;
+      const [words, full] = learned(o), b = card(o, keyMoves(o), o.name, words, `<span class="prog"><b style="width:${full}"></b></span>`, () => openLesson(o.id, 'learn')); b.dataset.open = o.id; built.cards.set(o, b); return b;
     };
     const group = (name, note, cards) => { const sec = el(`<section class="group"><h3>${name}</h3><p>${note}</p><div class="boards"></div></section>`); sec.lastChild.append(...cards); return sec; };
     const parts = here.filter((o) => !own(o)).flatMap((o) => found(o).map((v) => [o, v])), MOST = 60, groups = SECTIONS.map((s) => [s, here.filter((o) => o.section === s.id && own(o))]).filter(([, l]) => l.length).map(([s, l]) => group(s.name, s.note, l.map(whole)));
     if (parts.length) groups.push(group('Named variations', parts.length > MOST ? `The first ${MOST} of ${parts.length}. Write more of the name to see fewer.` : 'Each belongs to the lesson below its name', parts.slice(0, MOST).map(([o, v]) => { const b = card(o, v.moves.split(' '), v.label, o.name, '', () => openVariation(o.id, v.name)); b.dataset.named = v.name; return b; })));
     list.replaceChildren(...(groups.length ? groups : [el('<p class="lead">No opening by that name here. Try a shorter word, such as “sicil” or “queen”, or choose All.</p>')]));
+    built.stop = drawSoon(boards, 4 * Math.ceil(innerHeight / 150));
   };
   find.oninput = fill; fill();
 }
