@@ -1,6 +1,8 @@
 // The pages behind the menu: choosing a bot, options, past games, stats and settings.
-import { BOTS, COACH, GROUPS, STARTS, bot as botOf, range } from './bots.js';
+import { BOTS, COACH, GROUPS, STARTS, bot as botOf, levelFrom, range } from './bots.js';
+import { greeting } from './chat.js';
 import { portrait } from './faces.js';
+import { gift } from './gifts.js';
 import { ICON } from './icons.js';
 import { SETS, THEMES, grain } from './pieces.js';
 import { $, NAME, cap, day, el, movesOf, pct, waitFor, when } from './basics.js';
@@ -13,12 +15,13 @@ import { fillOpenings } from './lesson.js';
 import { draw, open, setPref } from './screens.js';
 import { talkBox } from './talk.js';
 
-let gameList = []; // checks: how far the check of past games in the background is
+let gameList = [], pasts = {}; // pasts: what each bot remembers
+// checks: how far the check of past games in the background is
 const accuracyOf = (g) => (g.accuracy ? `, accuracy ${pct(g.accuracy[0])}` : g.guest ? ', not checked yet' : '');
 export async function freshAccuracy() { for (const g of await loadGames()) { const e = document.querySelector(`[data-game="${g.id}"] .acc2`); if (e) e.textContent = accuracyOf(g); } }
 const check = (key, words, note = '') => { const l = el(`<label class="opt"><span>${words}${note && `<small>${note}</small>`}</span><input type="checkbox" role="switch"></label>`), i = l.querySelector('input'); i.checked = prefs[key]; i.onchange = () => setPref(key, i.checked); return l; };
 export const empty = (i, words, button, go) => { const d = el(`<div class="empty">${ICON[i]}<div>${words}</div><button class="go">${button}</button></div>`); d.querySelector('button').onclick = go; return d; };
-const loadGames = async () => { const r = await call('games'); if (r) gameList = r.games; return gameList; };
+const loadGames = async () => { const r = await call('games'); if (r) { gameList = r.games; pasts = r.past; } return gameList; };
 export const wonBy = (g) => (!g.result || g.result.score === '*' ? null : g.result.score === '1/2-1/2' ? 'draw' : (g.result.score === '1-0') === (g.you === 'w') ? 'won' : 'lost');
 const TIMES = [['bullet', 'Bullet', [[60, 0], [60, 1], [120, 1]]], ['blitz', 'Blitz', [[180, 2], [300, 0], [300, 5]]], ['rapid', 'Rapid', [[600, 0], [900, 10], [1800, 0], [600, 5], [1200, 0], [3600, 0]]]];
 const timeName = (t) => (!t ? 'No timer' : t.inc ? `${t.base / 60} + ${t.inc}` : `${t.base / 60} min`);
@@ -44,15 +47,15 @@ export const FILL = {
   async bots() {
     const list = $('botList'), cont = $('resume'), going = running(S);
     cont.hidden = !going; if (going) { cont.innerHTML = `<span>Your game against ${botOf(S.bot).name}, move ${Math.ceil(S.moves.length / 2)}</span><b>Continue</b>`; }
-    const pick = () => { $('pickTalk').innerHTML = talkBox(botOf(opt.bot), botOf(opt.bot).hello[0], true); list.querySelectorAll('[data-bot]').forEach((b) => { b.classList.toggle('on', b.dataset.bot === opt.bot); b.setAttribute('aria-pressed', b.dataset.bot === opt.bot); }); };
+    const pick = () => { $('pickTalk').innerHTML = talkBox(botOf(opt.bot), greeting(botOf(opt.bot), pasts[opt.bot], pasts[opt.bot] ? 1 : 0), true); list.querySelectorAll('[data-bot]').forEach((b) => { b.classList.toggle('on', b.dataset.bot === opt.bot); b.setAttribute('aria-pressed', b.dataset.bot === opt.bot); }); };
     list.innerHTML = GROUPS.map((g) => `<section class="group"><h3>${g.name} <small>${range(g.id)}</small></h3><p>${g.note}</p><div class="bots">${BOTS.filter((b) => b.group === g.id).map((b) => `<button data-bot="${b.id}">${portrait(b)}${b.name}<small>${b.rating}</small></button>`).join('')}</div></section>`).join('');
     list.onclick = (e) => { const b = e.target.closest('[data-bot]'); if (!b) return; if (opt.bot === b.dataset.bot && e.detail > 1) return $('startGame').click(); opt.bot = b.dataset.bot; keep(); pick(); draw(); };
     drawColours(); showTimes(false); pick(); list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
-    const beaten = new Set((await loadGames()).filter((g) => wonBy(g) === 'won').map((g) => g.bot)); // not in imported games
+    await loadGames(); pick(); const beaten = new Set(Object.keys(pasts).filter((id) => pasts[id].won));
     list.querySelectorAll('[data-bot]').forEach((b) => { if (beaten.has(b.dataset.bot) && !b.querySelector('.beat')) b.append(el(`<span class="beat" title="You have beaten ${botOf(b.dataset.bot).name}">${ICON.cup}</span>`)); });
   },
   options() {
-    const b = botOf(opt.bot); $('optTalk').innerHTML = talkBox(b, b.hello[1] || b.hello[0], true);
+    const b = botOf(opt.bot); $('optTalk').innerHTML = talkBox(b, greeting(b, pasts[b.id], pasts[b.id] ? 2 : 1), true);
     drawColours();
     const body = $('optBody'), top = document.createElement('div'); top.className = 'times';
     let unfolded = true; // always open at first, so every choice can be seen
@@ -93,10 +96,13 @@ export const FILL = {
     const list = (await loadGames()).filter((g) => g.result), body = $('statsBody'), n = (k, l = list) => l.filter((g) => wonBy(g) === k).length;
     if (!list.length) return body.replaceChildren(empty('stats', 'Finish a game to start your record.', 'Play a game', () => open('bots')));
     const acc = list.filter((g) => g.accuracy?.[0] != null).map((g) => g.accuracy[0]), best = BOTS.findLast((b) => list.some((g) => g.bot === b.id && wonBy(g) === 'won')), guests = list.filter((g) => g.guest);
+    const rated = list.filter((g) => wonBy(g) && !g.own && !g.guest && !g.free && BOTS.some((b) => b.id === g.bot)).map((g) => ({ rating: botOf(g.bot).rating, score: { won: 1, draw: .5, lost: 0 }[wonBy(g)] })), level = levelFrom(rated);
     const share = [['won', '#81b64c', 'won'], ['draw', '#a5a29d', 'drawn'], ['lost', '#d0574a', 'lost']];
     body.innerHTML = `<div class="nums"><div><b>${list.length}</b><span>${list.length === 1 ? 'game' : 'games'}</span></div><div><b>${acc.length ? pct(acc.reduce((a, b) => a + b, 0) / acc.length) : '–'}</b><span>average accuracy</span></div><div><b>${best ? best.rating : '–'}</b><span>${best ? `best win, ${best.name}` : 'no bot beaten yet'}</span></div></div>
       <div class="share">${share.map(([k, c]) => (n(k) ? `<i style="flex:${n(k)};background:${c}"></i>` : '')).join('')}</div><div class="keys">${share.map(([k, c, w]) => `<span style="--c:${c}">${n(k)} ${w}</span>`).join('')}</div>`
-      + [...BOTS, COACH].filter((b) => list.some((g) => g.bot === b.id)).reverse().map((b) => { const l = list.filter((g) => g.bot === b.id); return `<div class="card">${portrait(b)}<span><strong>${b.name} <small>${b.rating || ''}</small></strong><small>${l.length} ${l.length === 1 ? 'game' : 'games'}</small></span><span>${n('won', l)} won, ${n('draw', l)} drawn, ${n('lost', l)} lost</span></div>`; }).join('')
+      + (rated.length ? `<p class="level">${level ? `<strong>Your level here: about ${level.rating}</strong> Give or take ${level.give}, from your last ${level.games} games against bots.` : '<strong>Your level here: not known yet</strong> Play five or more whole games against bots of about your strength.'}</p>` : '')
+      + `<h3>Keepsakes <small>${BOTS.filter((b) => pasts[b.id]?.prize).length} of ${BOTS.length}</small></h3><div class="shelf">${BOTS.map((b) => (pasts[b.id]?.prize ? `<div title="${cap(b.gift[1])}">${gift(b.gift[0])}<span>${b.name}</span></div>` : `<div class="no" title="Beat ${b.name} in a whole game to get this">${gift(b.gift[0])}<span>${b.name}</span></div>`)).join('')}</div>`
+      + `<h3>By opponent</h3>` + [...BOTS, COACH].filter((b) => list.some((g) => g.bot === b.id)).reverse().map((b) => { const l = list.filter((g) => g.bot === b.id); return `<div class="card">${portrait(b)}<span><strong>${b.name} <small>${b.rating || ''}</small></strong><small>${l.length} ${l.length === 1 ? 'game' : 'games'}</small></span><span>${n('won', l)} won, ${n('draw', l)} drawn, ${n('lost', l)} lost</span></div>`; }).join('')
       + (guests.length ? `<div class="card">${portrait({ guest: true, name: 'Imported' })}<span><strong>Imported games</strong><small>${guests.length} ${guests.length === 1 ? 'game' : 'games'}</small></span><span>${n('won', guests)} won, ${n('draw', guests)} drawn, ${n('lost', guests)} lost</span></div>` : '');
   },
   settings() {

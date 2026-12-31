@@ -1,7 +1,7 @@
 // Why a move is not the best one, when nothing is lost at once. Every reason is checked on the
 // board, and they are said in the order a coach would think of them (RANK).
 import { from, to, isCapture, sqName, P, N, B, R, Q, K } from './chess.js';
-import { NAMES, VAL, asleep, attacks, colour, flip, hanging, kingOf, material, passed, pawnsOf, rankOf, squaresOf, type } from './sight.js';
+import { NAMES, VAL, around, asleep, attacks, colour, hanging, kingOf, material, passed, pawnsOf, rankOf, squaresOf, type } from './sight.js';
 
 // 1 threats of checkmate, 2 loose pieces and material, 3 tactics, 4 king safety, 5 development,
 // 6 the centre, 7 pawns, 8 how active the pieces are. General words about the evaluation come last.
@@ -23,7 +23,7 @@ export function drawbacks(g, m, { you, name }) {
   const us = g.turn, them = us ^ 1, me = us === you, f = from(m), t = to(m), piece = type(g.board[f]), took = isCapture(m), full = g.full, home = us ? 7 : 0, out = [];
   const your = me ? 'your' : us ? "Black's" : "White's", its = me ? 'your' : 'the', add = (kind, ...say) => out.push({ kind, say: say.filter(Boolean) });
   const start = pieces(g) >= 10 && full <= 12, still = asleep(g, us).filter((x) => x !== f), wasCheck = g.inCheck(), room = attacks(g, f).length, side = us ? 'Black' : 'White', rival = us ? 'White' : 'Black';
-  const danger = wasCheck ? [] : hanging(flip(g) || g).filter((h) => colour(h.piece) === us), king = kingOf(g, us), had = rights(g, us), castles = piece === K && Math.abs(t - f) === 2;
+  const { danger } = around(g), king = kingOf(g, us), had = rights(g, us), castles = piece === K && Math.abs(t - f) === 2;
   const before = { doubled: new Map(), lonely: lonely(g, us), passed: pawnsOf(g, them).filter((x) => passed(g, them, x)), pairs: squaresOf(g, (p) => p === B + 8 * us).length, lead: material(g, us) };
   for (const x of pawnsOf(g, us)) before.doubled.set(x & 7, (before.doubled.get(x & 7) || 0) + 1);
   const lines = squaresOf(g, (p, x) => colour(p) === us && x !== f && [B, R, Q].includes(type(p))).map((x) => [x, attacks(g, x).length, attacks(g, x).some((y) => !g.board[y])]), centrePawns = pawnsOf(g, us).filter((x) => CENTRE.includes(x & 7) && rankOf(us, x) >= 3).length;

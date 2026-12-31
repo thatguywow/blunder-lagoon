@@ -28,10 +28,12 @@ const NUMBER = new WeakMap(), SAID = new WeakMap(); let count = 0;
 // game: { id, you, moves }, fens: position before each move and after the last, evals: per position.
 export class Grader {
   cache = new Map();
-  grade(game, fens, i) {
+  // Every move of a game in order, so that each finds the one before it without going back to the start.
+  all(game, fens) { const out = []; game.moves.forEach((_, i) => out.push(this.grade(game, fens, i, i ? out[i - 1] : null))); return out; }
+  grade(game, fens, i, known) {
     const a = game.evals[i], b = game.evals[i + 1], m = game.moves[i];
     if (!m || !a || !b || a.fen !== fens[i] || b.fen !== fens[i + 1] || !a.lines.length) return null;
-    const before = i ? this.grade(game, fens, i - 1) : null;
+    const before = known !== undefined ? known : i ? this.grade(game, fens, i - 1) : null;
     const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, before && NUMBER.get(before)].join('|');
     if (!this.cache.has(key)) {
       if (this.cache.size > 2000) this.cache.clear();

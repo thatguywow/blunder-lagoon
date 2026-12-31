@@ -1,5 +1,5 @@
 // The bot's side of the conversation.
-import { answers, line as speak, moment, reply } from './chat.js';
+import { answers, greeting, line as speak, moment, reply } from './chat.js';
 import { portrait } from './faces.js';
 import { $ } from './basics.js';
 import { prefs } from './settings.js';
@@ -18,6 +18,7 @@ export function sayText(text, asked) {
   talk.typing = true; talk.spoke = S.moves.length; drawChat();
   talk.timer = setTimeout(() => chatDone(text), Math.min(1300, 420 + text.length * 9));
 }
+export const greet = () => sayText(greeting(rival(), S.past));
 export const say = (kind, more = {}) => sayText(speak(rival(), kind, { used: talk.used, ...more }));
 function ask(words, kind) {
   talk.mine = words;
@@ -30,13 +31,13 @@ export function listen(old) {
   const n = S.moves.length, last = S.moves[n - 1];
   if (S.lesson && !S.result && coachNudge()) return;
   if (S.result) {
-    if (!old?.result || old.id !== S.id) { const draw = S.result.score === '1/2-1/2', won = (S.result.score === '1-0') === (S.you === 'w'); talk.mood = draw ? 'happy' : won ? 'worried' : 'joy'; talk.seen = ''; say(draw ? 'draw' : won ? 'lose' : 'win'); }
+    if (!old?.result || old.id !== S.id) { const draw = S.result.score === '1/2-1/2', won = (S.result.score === '1-0') === (S.you === 'w'); talk.mood = draw ? 'happy' : won ? 'beaten' : 'triumph'; talk.seen = ''; say(draw ? 'draw' : won ? 'lose' : 'win'); }
     return;
   }
   const j = last?.by === 'rival' ? n - 1 : n - 2, key = `${S.id} ${j}`;
   if (j < 1 || talk.seen === key || S.moves[j]?.by !== 'rival' || S.moves[j - 1]?.by !== 'you' || !S.grades[j - 1] || (!S.grades[j] && j === n - 1)) return;
   talk.seen = key;
-  const m = moment(S, j); talk.mood = m.mood; drawChat();
+  const m = moment(S, j, rival()); talk.mood = m.mood; drawChat();
   if (Math.random() < m.weight && (m.weight === 1 || n - talk.spoke >= 3)) say(m.kind, { p: m.p });
 }
 export function talkBox(r, text, big) { // portrait and bubble for the choosing screens

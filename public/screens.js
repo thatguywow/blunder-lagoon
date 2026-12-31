@@ -1,6 +1,8 @@
 // The move list, the title, the big buttons, the card at the end, and draw(), which brings the whole page up to date.
 import { line as speak } from './chat.js';
+import { START } from './chess.js';
 import { portrait } from './faces.js';
+import { gift } from './gifts.js';
 import { ICON } from './icons.js';
 import { lesson as lessonOf } from './lessons.js';
 import { $, BAD, CLASS, FAULTY, boardEl, icon, pct } from './basics.js';
@@ -91,14 +93,14 @@ function drawActs() {
 export function drawOver() {
   const box = $('over'), on = overFor === S.id && S.result && screen === 'game' && !review && live();
   box.hidden = !on; if (!on) return;
-  const draw = S.result.score === '1/2-1/2', won = !draw && (S.result.score === '1-0') === (S.you === 'w'), sum = S.summary, r = rival(), key = `${S.id} ${!!sum}`;
+  const draw = S.result.score === '1/2-1/2', won = !draw && (S.result.score === '1-0') === (S.you === 'w'), sum = S.summary, r = rival(), first = won && !!r.gift && !S.guest && S.past !== undefined && !S.past?.prize && S.fens[0] === START, key = `${S.id} ${!!sum} ${first}`;
   if (box.dataset.key === key) return;
   if (box.dataset.key?.split(' ')[0] === S.id) box.style.animation = 'none'; else box.style.animation = '';
   box.dataset.key = key; box.className = won ? 'won' : '';
   const person = (html, name, acc, w) => `<div class="${w ? 'won' : ''}"><span class="face">${html}</span><b>${acc}</b><small>${name}</small></div>`, n = (...k) => k.reduce((t, x) => t + (sum?.you.count[x] || 0), 0);
   box.innerHTML = `<header><h2>${draw ? 'Draw' : won ? 'You won!' : `${r.name} won`}</h2><p>${reasonText(S.result).replace(/\.$/, '')}</p><button class="bare" aria-label="Close">${ICON.close}</button></header>
-    <div class="versus">${person(myFace(), 'Your accuracy', sum ? pct(sum.you.accuracy) : '…', won)}${person(portrait(r, draw ? 'happy' : won ? 'worried' : 'joy'), 'Bot accuracy', sum ? pct(sum.rival.accuracy) : '…', !draw && !won)}</div>
-    <div class="tally" title="Your best moves, mistakes and blunders"><span>${icon('best')}${n('best', 'great', 'brilliant')}</span><span>${icon('mistake')}${n('mistake', 'miss')}</span><span>${icon('blunder')}${n('blunder')}</span></div>
+    <div class="versus">${person(myFace(), 'Your accuracy', sum ? pct(sum.you.accuracy) : '…', won)}${person(portrait(r, draw ? 'happy' : won ? 'beaten' : 'triumph'), 'Bot accuracy', sum ? pct(sum.rival.accuracy) : '…', !draw && !won)}</div>
+    ${first ? `<div class="present">${gift(r.gift[0])}<span>Your first win here. ${r.name} gives you ${r.gift[1]}.</span></div>` : ''}<div class="tally" title="Your best moves, mistakes and blunders"><span>${icon('best')}${n('best', 'great', 'brilliant')}</span><span>${icon('mistake')}${n('mistake', 'miss')}</span><span>${icon('blunder')}${n('blunder')}</span></div>
     <div class="do"><button class="go">Game review</button><div class="two"><button class="btn">New game</button><button class="btn">Rematch</button></div></div>`;
   const [close, rev, fresh, again] = box.querySelectorAll('button');
   close.onclick = () => { set({ overFor: '' }); drawOver(); }; rev.onclick = ACTS.toReview; fresh.onclick = ACTS.new; again.onclick = ACTS.rematch;

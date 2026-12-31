@@ -1,7 +1,7 @@
 // Puts a move into words: what it does, or what is wrong with it. Everything said here is
 // worked out from the position and from Stockfish's lines, never guessed.
 import { Chess, from, to, promo, isCapture, sqName, uci, P, N, B, R, Q, K } from './chess.js';
-import { NAMES, VAL, asleep, attacks, colour, flip, hanging, mateInOne, material, passed, pawnsOf, pinBy, rankOf, sqTo, squaresOf, type } from './sight.js';
+import { NAMES, VAL, around, asleep, attacks, colour, flip, hanging, mateInOne, material, passed, pawnsOf, pinBy, rankOf, sqTo, squaresOf, type } from './sight.js';
 import { RANK, TIME, balance, byRank, chance, drawbacks, missed, worth } from './reasons.js';
 
 // What the side NOT to move would win if it could move now: [{ uci, text }], worst first.
@@ -23,8 +23,8 @@ export function facts(g, m, you, lastTo = -1) {
   const whose = (c) => (c === you ? 'your' : c ? "Black's" : "White's");
   const the = (sq, p = g.board[sq]) => `${whose(colour(p))} ${NAMES[type(p)]}${type(p) === K || type(p) === Q ? '' : ' on ' + sqName(sq)}`;
   const mover = `${whose(us)} ${NAMES[piece]}`;
-  const wasCheck = g.inCheck(), threat = wasCheck ? null : flip(g), danger = threat ? hanging(threat) : [], mateThreat = threat ? mateInOne(threat) : '';
-  const hadMate = mateInOne(g), full = g.full, out = [], bits = us ? 12 : 3, ready = (b) => [us ? [117, 118, 113, 114, 115] : [5, 6, 1, 2, 3]][0].slice(b ? 2 : 0, b ? 5 : 2).every((x) => !g.board[x]);
+  const wasCheck = g.inCheck(), { danger, mateThreat, hadMate } = around(g);
+  const full = g.full, out = [], bits = us ? 12 : 3, ready = (b) => [us ? [117, 118, 113, 114, 115] : [5, 6, 1, 2, 3]][0].slice(b ? 2 : 0, b ? 5 : 2).every((x) => !g.board[x]);
   const couldCastle = [0, 1].some((b) => g.castle & bits & (b ? 10 : 5) && ready(b)), blocked = pawnsOf(g, us ^ 1).filter((x) => passed(g, us ^ 1, x)), lead = material(g, us);
   const add = (kind, text) => out.push({ kind, text });
   const capName = cap ? the(t, cap) : '', room = attacks(g, f).length;
@@ -218,11 +218,11 @@ export function comment({ fen, move, prev, cls, before, after, chanceBefore, cha
       const look = piece && chanceAfter > 20 && chanceAfter < 80 ? [me ? `A quiet move. Your least active piece now is the ${piece}.` : `A quiet move. ${side}'s least active piece is the ${piece}.`] : home > 1 ? [me ? `A quiet move. You still have ${['', '', 'two', 'three', 'four'][home]} pieces to bring out.` : `A quiet move. ${side} still has ${['', '', 'two', 'three', 'four'][home]} pieces to bring out.`] : [];
       why = fresh([...look, ...calm], said);
     }
-    return { text: lead + why, tip };
+    return { text: lead + why, tip, does: mine.map((x) => x.kind) };
   }
   // What went wrong, most concrete reason first.
   let text = '', why = 'position';
-  const danger = g.inCheck() ? [] : hanging(flip(g) || g).filter((h) => colour(h.piece) === us), took = VAL[type(g.board[to(m)])];
+  const { danger } = around(g), took = VAL[type(g.board[to(m)])];
   g.make(m);
   const mate1 = mateInOne(g), reply = after.lines[0], rm = reply && g.parse(reply.uci), loose = hanging(g), answer = rm ? facts(g, rm, you, isCapture(m) ? to(m) : -1) : [];
   const sign = us ? -1 : 1, oppMate = after.mate !== undefined && after.mate * sign < 0 ? Math.abs(after.mate) : 0;
@@ -271,5 +271,5 @@ export function comment({ fen, move, prev, cls, before, after, chanceBefore, cha
   if (!text && chanceBefore >= 65 && chanceAfter > 42 && chanceAfter < 58) text = `It lets ${whose(us)} advantage go. The game is close to level again.`;
   if (!text && chanceAfter > 42 && chanceAfter < 58) text = fresh(['It gives up a little ground, but the game is still close to level.', 'Not the most useful move, but the game stays close to level.', 'A small step back. The position is still balanced.'], said);
   if (!text) text = fresh(chanceBefore >= 50 && chanceAfter < 50 ? [`It hands the better position to ${rival}.`, `From here ${rival} has the easier game.`] : chanceBefore >= 50 ? [`It gives away part of ${whose(us)} advantage.`, `${cap1(whose(us))} advantage gets smaller.`] : [`It makes ${whose(us)} position harder to hold.`, `${rival}'s advantage grows a little.`, `It gives ${rival} more to work with.`], said);
-  return { text, tip, why, ...(!me && reply && after.lines.length && { clue: clues(afterMove(fen, move), after, you).idea }) };
+  return { text, tip, why, does: mine.map((x) => x.kind), ...(!me && reply && after.lines.length && { clue: clues(afterMove(fen, move), after, you).idea }) };
 }

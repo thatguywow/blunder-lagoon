@@ -1,7 +1,9 @@
-// What the bots say. Each has a temperament with its own lines per kind of event; greetings and
-// farewells are their own (bots.js). {p} is a piece name. Lines only claim what the event proves.
+// What the bots say. Each has a temperament with its own lines per kind of event; greetings,
+// farewells, memories and words for their favourite moves are their own (bots.js). {p} is a piece
+// name. Lines only claim what the event proves.
 export const LINES = {
   sweet: {
+    forked: ['Oh! That horse is looking at two of mine.', 'Two at once? That is a lot of horse.'], forkedAgain: ['That horse again! I knew it.', 'I remember that jump from last time.'], same: ['The {p}! We had that one last time too.'],
     oops: ['Ooh, are you sure about that one?', 'Oh dear. It happens to everybody.', 'Hmm, I think that one had a hole in it.', 'Careful, sweetheart!'],
     nice: ['Oh, that is a lovely move!', 'Very clever!', 'I wish I had seen that coming.', 'You are good at this!'],
     took: ['I took your {p}. Sorry!', 'Your {p} looked lonely, so I took it in.', 'Oh! A {p}, for me?'],
@@ -15,6 +17,7 @@ export const LINES = {
     up: ['I think I am a bit ahead. Do not tell anyone!'], down: ['You are! I am trying to stay cheerful.'], even: ['It is about even. How nice!'],
   },
   cheeky: {
+    forked: ['Two at once? Greedy.', 'I felt that fork.'], forkedAgain: ['That knight again! Do you train it at night?', 'You and your forks. I should have seen it.'], same: ['The {p} again? You have a type.'],
     oops: ['Is that allowed? Because I love it.', 'Thank you for your generosity.', 'Bold. Wrong, but bold.', 'I will pretend I did not see that. No, I will not.'],
     nice: ['Okay, okay. That was good.', 'Who told you about that move?', 'Rude. Strong, but rude.', 'Fine, I am impressed.'],
     took: ['One {p}, to go please!', 'Finders keepers. Nice {p}.', 'Yoink. That is my {p} now.'],
@@ -28,6 +31,7 @@ export const LINES = {
     up: ['Me. Obviously me.'], down: ['You. Do not get used to it.'], even: ['Nobody yet. Boring, isn’t it?'],
   },
   calm: {
+    forked: ['A fork. Well placed.', 'Your knight found a good spot.'], forkedAgain: ['That knight fork again. I should have known.', 'I have met that knight before.'], same: ['The {p} again. Familiar ground.'],
     oops: ['Hm. That one gives me something.', 'A loose stone in the wall.', 'Breathe. Then look again.', 'I can work with that.'],
     nice: ['Good move. Quiet and strong.', 'Yes. That is the one.', 'You saw that well.', 'I like that one.'],
     took: ['I will take the {p}.', 'The {p} goes. The game goes on.', 'Your {p} strayed a little far.'],
@@ -41,6 +45,7 @@ export const LINES = {
     up: ['I am, a little. It can change.'], down: ['You are. Keep going steadily.'], even: ['Level, for now.'],
   },
   stern: {
+    forked: ['A fork. That was my mistake.', 'Two targets. I see it.'], forkedAgain: ['Another knight fork. I was warned.', 'That knight again. Enough.'], same: ['The {p}, as last time. I have prepared.'],
     oops: ['Careless.', 'Was that the plan?', 'You did not check that one, did you?', 'I will make you regret that.'],
     nice: ['Acceptable. More than acceptable.', 'Good. Do that again.', 'So you can play.', 'Hm. Strong.'],
     took: ['Your {p}. Mine.', 'You left the {p}. I took it.', 'Protect your pieces. That was a {p}.'],
@@ -54,6 +59,7 @@ export const LINES = {
     up: ['I am. Look at the board.'], down: ['You are. Do not relax.'], even: ['Nobody. Do something about it.'],
   },
   nerdy: {
+    forked: ['A knight fork! Diagram, please.', 'Two pieces, one knight. Elegant.'], forkedAgain: ['Another knight fork. I have a list, and it grows.', 'That knight again! There is a pattern here.'], same: ['The {p} once more. Let us compare notes.'],
     oops: ['Interesting! In the sense of alarming.', 'My notes say not to do that.', 'I would put two question marks in the margin. Maybe one.', 'Curious choice.'],
     nice: ['Oh, that is textbook!', 'I am underlining that move.', 'Excellent technique.', 'You have done your reading.'],
     took: ['Adding one {p} to my column.', 'A {p}! That changes the arithmetic.', 'I collected a {p}. For science.'],
@@ -67,6 +73,7 @@ export const LINES = {
     up: ['By my count, I am.'], down: ['By my count, you are.'], even: ['By my count, nobody. A rounding error at most.'],
   },
   coach: {
+    forked: ['A fork. Now see which one is worth more.', 'Good fork. That is how a knight earns its hay.'], forkedAgain: ['Another fork. You are getting an eye for it.'], same: ['The {p} again. Good, that is how you learn it.'],
     oops: ['Stop there for a second. Look at what I can take now.', 'That one has a problem. Can you spot it?', 'Check the board again. That gave me something.'],
     nice: ['Yes! That is the move.', 'Well seen.', 'That is what I like to see.'],
     took: ['I took your {p}. Was that part of your plan?', 'There goes your {p}. Always count attackers and defenders.'],
@@ -80,6 +87,7 @@ export const LINES = {
     up: ['I am, for now.'], down: ['You are. Keep going.'], even: ['It is level. The next plan decides.'],
   },
   machine: {
+    forked: ['Two pieces under attack. Processing.'], forkedAgain: ['Knight fork. This has happened before.'], same: ['Opening found in memory: {p}.'],
     oops: ['Input accepted. Outcome improved. For me.', 'That lowered your winning chances.', 'Recalculating. Smiling, if equipped.'],
     nice: ['Human move matches strong play.', 'Good move. Logging it.', 'No objection found.'],
     took: ['{p} removed.', 'Captured: one {p}.'], lost: ['My {p} is gone. Included in the calculation.', 'One {p} fewer. Continuing.'],
@@ -95,11 +103,25 @@ const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
 
 // Picks a line that was not used lately.
 export function line(bot, kind, { p = '', used = [], random = Math.random } = {}) {
-  const all = ['hello', 'win', 'lose', 'draw'].includes(kind) ? bot[kind] : LINES[bot.mood][kind], fresh = all.filter((l) => !used.includes(l)), from = fresh.length ? fresh : all;
+  const all = kind.startsWith('sig ') ? bot.sig[kind.slice(4)] : bot[kind] || LINES[bot.mood][kind], fresh = all.filter((l) => !used.includes(l)), from = fresh.length ? fresh : all;
   const pick = from[Math.floor(random() * from.length)];
   used.push(pick); if (used.length > 14) used.shift();
   const text = pick.replaceAll('{p}', p);
   return text[0].toUpperCase() + text.slice(1);
+}
+// The first words to somebody. past is what the bot remembers (memory.js), and next asks for another
+// line than the one it would say when the game starts.
+const TIMES = (n) => (n === 2 ? 'twice' : `${{ 3: 'three', 4: 'four', 5: 'five', 6: 'six' }[n] || n} times`);
+export function greeting(bot, past, next = 0) {
+  const say = []; if (!past?.games) return bot.hello[next % bot.hello.length];
+  const { run, forks, last } = past, end = last.end;
+  if (past.fresh && !next) say.push(bot.again[['you', 'bot', 'draw'].indexOf(end)]);
+  if (forks > 1 && last.forks) say.push(bot.forks[0]);
+  if (run > 2) say.push(bot.streak[0]); if (run < -2) say.push(bot.mine[0]);
+  if (last.mate && past.games % 2) say.push(bot.mate[0]);
+  if (run > 0 && run < 3) say.push(bot.lost[0]); if (run < 0 && run > -3) say.push(bot.won[0]);
+  say.push(bot.back[0], ...bot.hello);
+  return say[next].replaceAll('{n}', Math.abs(run)).replaceAll('{times}', TIMES(forks)).replaceAll('{p}', last.mate);
 }
 const pieceAt = (fen, sq) => { // letter on a square, or ''
   let f = 0; const row = fen.split(' ')[0].split('/')[8 - sq[1]], x = 'abcdefgh'.indexOf(sq[0]);
@@ -108,14 +130,19 @@ const pieceAt = (fen, sq) => { // letter on a square, or ''
 };
 // What there is to talk about after the bot's move at index j (your move is j - 1).
 // Returns { kind, p, mood, weight }: weight 1 is always worth saying, less only sometimes.
-export function moment(S, j) {
+export function moment(S, j, bot) {
   const reply = S.moves[j], mine = S.moves[j - 1]?.by === 'you' ? S.moves[j - 1] : null, g = mine && S.grades[j - 1], rg = S.grades[j];
   const chance = (i) => (S.evals[i] ? (S.you === 'w' ? 100 - S.evals[i].chance : S.evals[i].chance) : null); // the bot's
   const now = chance(j + 1) ?? chance(j), was = chance(Math.max(0, j - 3)), taken = NAME[pieceAt(S.fens[j], reply.uci.slice(2, 4)).toLowerCase()], gone = mine && NAME[pieceAt(S.fens[j - 1], mine.uci.slice(2, 4)).toLowerCase()];
   const mood = now === null ? 'happy' : now > 75 ? 'joy' : now < 25 ? 'worried' : now < 42 ? 'flat' : 'happy', out = (kind, weight, p) => ({ kind, weight, p, mood });
+  const base = S.opening?.split(':')[0], fork = g?.does?.includes('fork') && mine.san[0] === 'N';
+  if (fork && !['blunder', 'mistake', 'inaccuracy'].includes(g.cls)) return { ...out(S.past?.forks ? 'forkedAgain' : 'forked', 1), mood: 'worried' };
   if (g && ['brilliant', 'great'].includes(g.cls)) return { ...out('nice', 1), mood: 'worried' };
   if (g && ['blunder', 'mistake', 'miss'].includes(g.cls)) return { ...out('oops', g.cls === 'blunder' ? 1 : .8), mood: 'joy' };
   if (rg && ['blunder', 'mistake'].includes(rg.cls)) return { ...out('slip', .6), mood: 'worried' };
+  const sig = bot?.sig && rg?.does && !['blunder', 'mistake', 'inaccuracy', 'miss'].includes(rg.cls) && Object.keys(bot.sig).find((k) => k.split(' ').some((x) => (x === 'queen' ? reply.san[0] === 'Q' && !taken && j < 16 : x === 'capture' ? !!taken : rg.does.includes(x))));
+  if (sig) return out(`sig ${sig}`, .5);
+  if (j >= 4 && j <= 9 && base && S.past?.last.opening.split(':')[0] === base) return out('same', .7, base);
   if (reply.san.includes('+')) return out('check', .8);
   if (taken && taken !== 'pawn') return out('took', .8, taken);
   if (gone && gone !== 'pawn') return out('lost', .8, gone);

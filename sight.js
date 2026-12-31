@@ -34,6 +34,14 @@ export function mateInOne(g) {
   for (const m of g.moves()) { g.make(m); const mate = g.inCheck() && !g.moves().length; g.undo(); if (mate) return g.san(m); }
   return '';
 }
+// What hangs over the side to move: what it would lose if it did nothing. Every move from the same
+// position asks for this, so the last answer is kept.
+let known = { key: '' };
+export function around(g) {
+  const key = `${g.lo} ${g.hi}`; if (known.key === key) return known;
+  const threat = g.inCheck() ? null : flip(g);
+  return known = { key, danger: threat ? hanging(threat) : [], mateThreat: threat ? mateInOne(threat) : '', hadMate: mateInOne(g) };
+}
 export function attacks(g, s) { // squares a piece hits
   const p = g.board[s], t = type(p), out = [];
   if (t === P) return [15, 17].map((d) => s + (colour(p) ? -d : d)).filter((x) => !(x & 0x88));

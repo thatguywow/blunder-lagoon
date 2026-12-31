@@ -1,0 +1,12 @@
+{
+ "300": { "games": 36, "loss": 7.13, "opening": 6.26, "hung": 3.7, "one": 82, "two": 72, "three": 57, "winning": 8.98, "thrown": 80, "endings": 59 },
+ "500": { "games": 36, "loss": 5.8, "opening": 5.53, "hung": 3.3, "one": 80, "two": 62, "three": 57, "winning": 6.19, "thrown": 63, "endings": 84 },
+ "700": { "games": 36, "loss": 6.14, "opening": 5.44, "hung": 3.5, "one": 87, "two": 68, "three": 40, "winning": 7.59, "thrown": 71, "endings": 73 },
+ "900": { "games": 36, "loss": 5.2, "opening": 4.9, "hung": 1.8, "one": 84, "two": 68, "three": 63, "winning": 5.68, "thrown": 68, "endings": 67 },
+ "1100": { "games": 36, "loss": 4.64, "opening": 4.3, "hung": 2, "one": 83, "two": 75, "three": 73, "winning": 5.2, "thrown": 58, "endings": 54 },
+ "1300": { "games": 36, "loss": 4.6, "opening": 4.06, "hung": 1.9, "one": 89, "two": 84, "three": 47, "winning": 5.68, "thrown": 51, "endings": 83 },
+ "1500": { "games": 36, "loss": 4.52, "opening": 3.21, "hung": 1.7, "one": 91, "two": 95, "three": 68, "winning": 5.47, "thrown": 51, "endings": 64 },
+ "1700": { "games": 36, "loss": 4.72, "opening": 2.72, "hung": 1.7, "one": 87, "two": 59, "three": 67, "winning": 7.03, "thrown": 64, "endings": 38 },
+ "2000": { "games": 36, "loss": 3.81, "opening": 2.36, "hung": 1, "one": 97, "two": 94, "three": 88, "winning": 4.62, "thrown": 50, "endings": 50 },
+ "2300": { "games": 36, "loss": 3.3, "opening": 1.51, "hung": 0.9, "one": 92, "two": 82, "three": 67, "winning": 3.7, "thrown": 50, "endings": 67 }
+}

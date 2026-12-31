@@ -12,7 +12,7 @@ import { readImport } from './imports.js';
 import { FILL, freshAccuracy } from './menus.js';
 import { endDrag } from './pointer.js';
 import { applyPrefs, draw, drawOver, open, redrawPieces } from './screens.js';
-import { listen, say, talk } from './talk.js';
+import { listen, greet, say, talk } from './talk.js';
 import './drawing.js';
 import './recap.js';
 import './drill.js';
@@ -52,7 +52,7 @@ events.onmessage = (e) => {
   }
   draw();
   if (S.idle) { set({ from: null }); if (screen === 'game') open('bots'); } // its game was deleted: the board is empty and the page stays where it is
-  else if (S.free) { /* no opponent to talk */ } else if (fresh && !S.result) { set({ screen: 'game', from: null }); if (S.moves.length < 9) say('hello'); draw(); } else if (back) say('undo'); else if ((old || S.result) && !preview()) listen(old);
+  else if (S.free) { /* no opponent to talk */ } else if (fresh && !S.result) { set({ screen: 'game', from: null }); if (S.moves.length < 9) greet(); draw(); } else if (back) say('undo'); else if ((old || S.result) && !preview()) listen(old);
   if (screen === 'games' && old && S.result && !old.result) FILL.games();
   if (screen === 'practice' && old && old.id !== S.id) FILL.practice();
   runPremove();
