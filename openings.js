@@ -1,4 +1,6 @@
 // Common openings, written as moves without check marks. A game is "in book" while it follows one of these.
+import { LESSONS } from './lessons.js';
+
 const LIST = `
 e4|King's Pawn Opening
 e4 e5|Open Game
@@ -160,11 +162,14 @@ c3|Saragossa Opening`;
 const clean = (s) => s.replace(/[+#]/g, '');
 export const OPENINGS = LIST.trim().split('\n').map((l) => { const [moves, name] = l.split('|'); return [clean(moves), name]; });
 const names = new Map(OPENINGS), book = new Set();
-for (const [moves] of OPENINGS) { let s = ''; for (const m of moves.split(' ')) { s += (s && ' ') + m; book.add(s); } }
+const known = new Set(), through = (moves, sets) => { let s = ''; for (const m of moves.split(' ')) { s += (s && ' ') + m; for (const x of sets) x.add(s); } };
+for (const [moves] of OPENINGS) through(moves, [book, known]);
+// The openings that have a lesson. Doubtful and odd ones have a name too, but their moves are not book moves: the coach still says what is wrong with them.
+for (const o of LESSONS) if (o.key) { if (!names.has(o.key)) names.set(o.key, o.name.replaceAll('’', "'")); through(o.key, o.risky || o.section === 'rare' ? [known] : [book, known]); }
 
 // For the moves played so far: how many are book moves, and the last opening name reached.
 export function opening(sans) {
-  let s = '', ply = 0, name = '';
-  for (const m of sans) { s += (s && ' ') + clean(m); if (!book.has(s)) break; ply++; name = names.get(s) || name; }
+  let s = '', ply = 0, name = '', sound = true;
+  for (const m of sans) { s += (s && ' ') + clean(m); if (!known.has(s)) break; sound &&= book.has(s); if (sound) ply++; name = names.get(s) || name; }
   return { ply, name };
 }

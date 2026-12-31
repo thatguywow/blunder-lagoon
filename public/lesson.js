@@ -5,6 +5,8 @@ import { describe } from './commentary.js';
 import { portrait } from './faces.js';
 import { ICON } from './icons.js';
 import { LESSONS, SECTIONS, bookMoves, course, lesson as lessonOf, levelName } from './lessons.js';
+import { MEET, vary } from './lessons-words.js';
+import { search } from './lessons-find.js';
 import { $, ARROW, el } from './basics.js';
 import { keep, prefs, progress } from './settings.js';
 import { G, L, S, drag, myTurn, set } from './state.js';
@@ -86,11 +88,11 @@ export function lessonMarks() { const w = L && L.stage === 'recall' && L.hint ==
 function why(i) {
   const c = course(L.id, L.mode), { moves } = c.lines[L.line], said = c.note(moves.slice(0, i + 1)); if (said) return said;
   const g = new Chess(START); let prev; for (let k = 0; k < i; k++) { const x = g.parse(moves[k]); prev = moves[k].includes('x') ? uci(x) : undefined; g.make(x); }
-  return describe(g.fen(), uci(g.parse(moves[i])), c.side === 'w' ? 0 : 1, prev).replace(/'/g, '’');
+  return vary(describe(g.fen(), uci(g.parse(moves[i])), c.side === 'w' ? 0 : 1, prev), moves.slice(0, i + 1).join()).replace(/'/g, '’');
 }
 function lessonWords() { // { head, text: [html-free paragraphs], mood }
   const o = lessonOf(L.id), c = course(L.id, L.mode), l = lineNow(), n = c.lines.length, us = c.side === 'w' ? 'White' : 'Black';
-  if (L.stage === 'intro') return L.mode === 'learn' ? { head: `You play ${us}`, text: [o.about], ideas: o.ideas } : { head: `Meeting it as ${us}`, text: [`Now you sit on the other side. I show you a sound way to answer the ${o.name}, line by line.`], ideas: [] };
+  if (L.stage === 'intro') return L.mode === 'learn' ? { head: `You play ${us}`, text: [o.about], ideas: o.ideas } : { head: `Meeting it as ${us}`, text: [MEET[o.id]], ideas: [] };
   if (L.stage === 'end') {
     const d = done(L.id, L.mode), all = d.seen.length >= n;
     return { head: L.was === 'recall' ? (L.clean ? 'All from memory!' : 'You got there') : 'Line complete', mood: 'joy', text: [l.next, ...(L.was === 'recall' && !L.clean ? ['You needed a little help. Try it once more to make it stick.'] : all && L.was === 'learn' ? [L.mode === 'learn' ? 'You have seen every line of this opening. Play it against me, or learn how to defend against it.' : 'You have seen every line. Now try it against me.'] : [])] };
@@ -138,18 +140,19 @@ export function drawLesson() {
 export function fillOpenings() {
   $('openTalk').innerHTML = `${portrait(COACH)}<div class="say">Pick an opening. I show you every move and tell you why we play it.</div>`;
   const list = $('openList'), find = $('openFind');
-  const kinds = { all: ['All', () => true], crowd: ['Crowd favourites', (o) => o.section === 'crowd'], w: ['As White', (o) => o.side === 'w'], b: ['As Black', (o) => o.side === 'b'], easy: ['Easy', (o) => o.level === 1], gambit: ['Gambits', (o) => o.gambit] };
+  const kinds = { all: ['All', () => true], crowd: ['Crowd favourites', (o) => o.section === 'crowd'], w: ['As White', (o) => o.side === 'w'], b: ['As Black', (o) => o.side === 'b'], easy: ['Easy', (o) => o.level === 1], gambit: ['Gambits', (o) => o.gambit], rare: ['Offbeat', (o) => o.section === 'rare'] };
   if (!kinds[prefs.openings]) prefs.openings = 'all';
   $('openKinds').replaceChildren(...Object.entries(kinds).map(([k, [words]]) => { const b = el(`<button class="${prefs.openings === k ? 'on' : ''}" aria-pressed="${prefs.openings === k}">${words}</button>`); b.onclick = () => { prefs.openings = k; keep(); fillOpenings(); list.scrollTop = 0; }; return b; }));
   const fill = () => {
-    const q = find.value.trim().toLowerCase(), hit = (o) => !q || o.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) || ['learn', 'defend'].some((m) => course(o.id, m)?.lines.some((l) => l.name.toLowerCase().includes(q)));
+    const found = search(find.value), hit = (o) => found(o) !== null;
     const groups = SECTIONS.map((s) => [s, LESSONS.filter((o) => o.section === s.id && kinds[prefs.openings][1](o) && hit(o))]).filter(([, l]) => l.length);
     list.replaceChildren(...(groups.length ? groups.map(([s, l]) => {
       const sec = el(`<section class="group"><h3>${s.name}</h3><p>${s.note}</p><div class="boards"></div></section>`);
       sec.lastChild.append(...l.map((o) => {
         const g = new Chess(START); let last; for (const m of keyMoves(o)) { const x = g.parse(m); last = uci(x); g.make(x); }
         const parts = ['learn', 'defend'].filter((m) => o[m]), total = parts.reduce((n, m) => n + course(o.id, m).lines.length, 0), seen = parts.reduce((n, m) => n + done(o.id, m).seen.length, 0);
-        const b = el(`<button data-open="${o.id}">${mini(g.fen(), o.side === 'b', last)}<div>${o.name}</div><small>${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}</small><span class="prog"><b style="width:${(100 * seen) / total}%"></b></span></button>`);
+        const other = found(o);
+        const b = el(`<button data-open="${o.id}">${mini(g.fen(), o.side === 'b', last)}<div>${o.name}</div><small>${other ? `${other[0].split(': ').at(-1)}${other.length > 1 ? ` and ${other.length - 1} more` : ''}` : `${levelName(o)}${o.risky ? ', risky' : ''}${seen ? `, ${seen} of ${total} lines` : `, ${total} lines`}`}</small><span class="prog"><b style="width:${(100 * seen) / total}%"></b></span></button>`);
         b.onclick = () => openLesson(o.id, 'learn'); return b;
       }));
       return sec;

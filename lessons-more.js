@@ -101,7 +101,9 @@ export const MORE = [
       ['Black takes e4', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nxf7 Kxf7 d4 Nxe4 {Greedy. The king is in the open.} Qh5+ {Check, and the knight on e4 has no support.} Ke7 Qe2 {Pin the knight. You will win it back.} Kf7 Qxe4', 'You are a pawn up, and Black still cannot castle.'],
       ['Black strikes with c5', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nxf7 Kxf7 d4 c5 dxc5 {Take. The lines you open lead to the king.} Nc6 Bc4+ {Develop with check.} Be6 Bxe6+ Kxe6 O-O {King to safety, while Black’s walks in the open.}', 'Open the f-file with f4, or bring the queen to e2 and the rook to d1.'],
     ],
-    defend: null },
+    defend: [
+      ['Give a little back', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nxf7 {White gives a knight for two pawns.} Kxf7 {Take it.} d4 g6 {Make a home for the king on g7.} Nc3 Kg7 {Safe. Every trade helps you now.} Bc4 Be7 {Close the e-file and develop.} O-O Rf8', 'Play c6 and d5 to break up the centre. You are a piece up.'],
+    ] },
   { id: 'fishingpole', name: 'Fishing Pole Trap', side: 'b', section: 'crowd', level: 2, risky: true, gambit: true, key: 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 h5',
     about: 'A hook for people who play the Ruy Lopez on autopilot. You leave a knight on g4 as bait. Whoever takes it opens the h-file against their own king. If White leaves the bait alone, you are a little worse.',
     ideas: ['Knight to g4, pawn to h5, and leave it there.', 'After hxg4 hxg4 the rook on h8 looks at the king.', 'Bring the queen to h4.'],
@@ -110,7 +112,10 @@ export const MORE = [
       ['White waits', 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 h5 d3 {White is not hungry.} Bc5 {Add pressure on f2. The bait stays.} Nc3 d6 {Open the way for the bishop on c8.} Bg5 f6 {Push the bishop away.}', 'White should not take on g4 as long as your rook stands on h8. Keep developing.'],
       ['White pushes back with c3', 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 c3 {A calm plan: d4 comes next.} d6 {Hold e5 and open the bishop on c8.} d4 Bd7 {Break the pin on your knight.} h3 Nf6 {Nobody bit. Step back and play a normal game.}', 'Play Be7 and castle. White has a little more space, and you are solid.'],
     ],
-    defend: null },
+    defend: [
+      ['Do not bite', 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 {Ask the knight.} h5 d3 {Leave it there! Taking opens the h-file towards your king.} Bc5 Nc3 {Develop and look at d5.} d6 Bxc6+ {Break the pawns before you go on.} bxc6 Na4 {Go after the bishop on c5.}', 'Trade that bishop, then take on g4 when the h-file is no longer dangerous.'],
+      ['Simple with c3', 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 h5 d3 Qf6 Nc3 {Threaten to jump to d5.} Nd4 Nd5 {Hit the queen and c7.}', 'Black’s attack is over before it began. Take on g4 when it is safe.'],
+    ] },
   { id: 'shilling', name: 'Blackburne Shilling Gambit', side: 'b', section: 'crowd', level: 1, risky: true, key: 'e4 e5 Nf3 Nc6 Bc4 Nd4',
     about: 'Also called the Oh No My Knight trap in online videos. You move a knight twice and leave a pawn for free. If White takes it, the game can be over by move seven. If White trades knights, you are slightly worse.',
     ideas: ['Leave e5 as bait.', 'Queen to g5 hits the knight and g2 at once.', 'If the trap fails, develop normally.'],
@@ -119,7 +124,9 @@ export const MORE = [
       ['White trades', 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxd4 exd4 {Take back. Your pawn takes space on d4.} O-O Nf6 {Attack e4 and develop.} d3 d5 {Win time against the bishop and take the centre.} exd5 Nxd5', 'The game is nearly level. Play Be7 and castle.'],
       ['White chases', 'e4 e5 Nf3 Nc6 Bc4 Nd4 c3 Nxf3+ {Trade before you are pushed back.} Qxf3 Qf6 {Offer a queen trade and guard f7.} d4 Qxf3 gxf3 d6 {Hold e5 and open the bishop.}', 'White has the centre, but doubled pawns on the f-file. Develop with Nf6 and Be7.'],
     ],
-    defend: null },
+    defend: [
+      ['Leave the pawn', 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxd4 {Do not touch e5: Qg5 would attack two things. Just trade.} exd4 O-O {You are castled, and Black has only moved pawns.} d6 d3 {Solid.} Nf6 c3 {Attack the pawn on d4.}', 'Take on d4 and build a centre. You are well ahead in development.'],
+    ] },
   { id: 'elephant', name: 'Elephant Gambit', side: 'b', section: 'crowd', level: 2, risky: true, gambit: true, key: 'e4 e5 Nf3 d5',
     about: 'You answer the attack on e5 with an attack of your own. It surprises people who expect Nc6. With good play White keeps an extra pawn.',
     ideas: ['Hit the centre on move two.', 'Get quick development for the pawn.', 'Push e4 to chase the knight.'],
@@ -172,7 +179,10 @@ export const MORE = [
       ['Solid with e6', 'e4 c6 d4 d5 f3 e6 {Black keeps things closed.} Nc3 {Defend e4 again.} Bb4 Bd2 {Break the pin.} Nf6 e5 {Chase the knight and take space.} Nfd7 f4 {Support e5. This is like a French where you have extra moves.}', 'Play Nf3, Bd3 and castle. Attack on the king’s side.'],
       ['Fianchetto', 'e4 c6 d4 d5 f3 g6 {It makes room for the bishop on g7.} Nc3 {Develop and defend e4.} Bg7 Be3 {Support d4 and prepare the queen.} Qb6 Rb1 {Guard b2 and avoid any trick.}', 'Play Qd2 and Nge2, then decide where the king goes.'],
     ],
-    defend: null },
+    defend: [
+      ['Take and open', 'e4 c6 d4 d5 f3 dxe4 {Take. The f-pawn has left the king.} fxe4 e5 {Strike at once. If White takes, there is a check on h4.} Nf3 Bg4 {Pin the knight that guards d4.} Bc4 Nd7 {Guard e5.} O-O Ngf6 c3 Bd6', 'Castle and press on e4 and d4. You are fully equal.'],
+      ['White supports with Be3', 'e4 c6 d4 d5 f3 dxe4 fxe4 e5 Nf3 Bg4 Be3 Nf6 {Attack e4.} Nc3 Bb4 {Pin the knight that guards it.} dxe5 Qxd1+ {Trade first. Taking on e4 at once would lose a piece.} Rxd1 Nxe4 {Now take. The knight on c3 is pinned and White’s pawns are weak.}', 'Take on c3 and win the pawn on e5. White’s king has no shelter.'],
+    ] },
 
   // ---------------------------------------------------------------- White, e4
   { id: 'bishops', name: 'Bishop’s Opening', side: 'w', section: 'e4', level: 1, key: 'e4 e5 Bc4',
@@ -262,7 +272,10 @@ export const MORE = [
       ['Black plays c5 at once', 'e4 c6 d4 d5 e5 c5 dxc5 {Take. Black has moved this pawn twice.} e6 Be3 {Hold the extra pawn for now.} Nd7 Nf3 Bxc5 Bxc5 Nxc5 c3 {Give your pieces the square d4.}', 'Put a knight on d4. It cannot be chased by a pawn.'],
       ['Black goes Qb6', 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 Qb6 {Black looks at b2 and d4.} O-O {Castle. The pawn on b2 is bait.} c5 c4 {Open the game at once. You are castled and Black is not.} dxc4 Na3 {The knight comes out and wins the pawn on c4 back.}', 'Take on c4 with the knight and hit the queen on b6. Every open line helps you.'],
     ],
-    defend: null },
+    defend: [
+      ['Bishop out, then e6', 'e4 c6 d4 d5 e5 Bf5 {The bishop comes out first. That is what makes the Caro-Kann better than the French here.} Nf3 e6 {Now close the chain.} Be2 Nd7 O-O Ne7 {Leave f8 open for a moment.} Nbd2 h6 {A home for the bishop on h7.} Nb3 g5 {Take space and stop Nh4.}', 'Play Bg7 and c5. Attack the chain at its base.'],
+      ['The h-pawn attack', 'e4 c6 d4 d5 e5 Bf5 h4 h5 {Stop h5 and the hunt for your bishop.} c4 e6 {Solid.} Nc3 Be7 {Look at h4.} Nf3 Bg4 {Pin the knight that guards d4.} Be2 dxc4', 'Play Nd7 and Nh6-f5. The square d5 will belong to a knight.'],
+    ] },
   { id: 'frenchadvance', name: 'French, Advance', side: 'w', section: 'e4', level: 1, key: 'e4 e6 d4 d5 e5',
     about: 'The easiest way to meet the French. You lock the centre, the bishop on c8 stays bad, and you attack on the king’s side. Your one job is to keep the pawn on d4 safe.',
     ideas: ['Defend d4 with c3 and Nf3.', 'Your space is on the king’s side: attack there.', 'Play a3 to prepare b4.'],
@@ -271,7 +284,10 @@ export const MORE = [
       ['Black trades on d4', 'e4 e6 d4 d5 e5 c5 c3 cxd4 cxd4 {Now you have the square c3 for your knight.} Nc6 Nf3 Qb6 {The queen attacks d4 and b2.} Nc3 {Develop. The knight looks at b5 and d5.} Bd7 Be2 {Guard against tricks and prepare to castle.} Nge7 Na4 {Chase the queen and head for c5.}', 'Castle and play b4 or Be3. You have more space.'],
       ['Bishop to d7', 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Bd7 Be2 {Quiet and good.} Nge7 Na3 {On the way to c2, where the knight supports d4.} cxd4 cxd4 Nf5 Nc2 {d4 is solid now.}', 'Castle, then use your space with g4 or b4.'],
     ],
-    defend: null },
+    defend: [
+      ['Attack d4', 'e4 e6 d4 d5 e5 c5 {Attack the base of the chain at once.} c3 Nc6 {Press on d4.} Nf3 Qb6 {And again. The queen also looks at b2.} a3 Nh6 {The knight goes to f5 and hits d4 as well.} b4 cxd4 cxd4 Nf5', 'Play Bd7 and Rc8. White has to guard d4 for the rest of the game.'],
+      ['White plays Bd3', 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 {Trade first.} cxd4 Bd7 {Block a check on b5. Now d4 really hangs.} O-O Nxd4 {Take it.} Nxd4 Qxd4 Nc3 a6 {Keep the knight off b5. If White takes on d5, guard with care.}', 'You are a pawn up. Trade queens if you can and finish your development.'],
+    ] },
 
   // ---------------------------------------------------------------- White, d4 and flank
   { id: 'jobava', name: 'Jobava London', side: 'w', section: 'd4', level: 1, key: 'd4 d5 Nc3 Nf6 Bf4',
@@ -294,7 +310,9 @@ export const MORE = [
       ['Black plays Bf5', 'd4 d5 Nf3 Nf6 e3 Bf5 {Black gets the bishop out first.} c4 {Change the plan. The bishop has left b7 and d5.} e6 Nc3 {Attack d5.} c6 Qb3 {Attack b7.} Qb6 c5 {Gain space and push the queen.} Qxb3 axb3 {Your rook gets the a-file.}', 'Push b4 and b5. The open a-file is yours.'],
       ['Black plays g6', 'd4 d5 Nf3 Nf6 e3 g6 {It makes room for the bishop on g7.} Bd3 Bg7 O-O O-O c4 {Against this setup, hit the centre from the side.} c6 Nc3', 'Press on d5 with Qb3 and take space with b4.'],
     ],
-    defend: null },
+    defend: [
+      ['Bishop out first', 'd4 d5 Nf3 Nf6 e3 Bf5 {Out before you play e6. Now Bd3 is only a trade.} Bd3 e6 {Support it.} O-O Bxd3 {Trade White’s attacking bishop.} Qxd3 c5 {Hit the centre.} c3 Nc6 Nbd2 Be7', 'Castle and play Rc8. The Colle without its good bishop is harmless.'],
+    ] },
   { id: 'torre', name: 'Torre Attack', side: 'w', section: 'd4', level: 1, key: 'd4 Nf6 Nf3 e6 Bg5',
     about: 'Bishop to g5 on move three, then a solid pawn triangle. The Mexican grandmaster Carlos Torre beat Emanuel Lasker with it in 1925. It is easy to learn and has some venom.',
     ideas: ['Pin the knight on f6.', 'Build pawns on d4, e3 and c3.', 'Knight to e5 and an attack on the king.'],
@@ -303,7 +321,10 @@ export const MORE = [
       ['Black chases with h6', 'd4 Nf6 Nf3 e6 Bg5 h6 Bh4 {Keep the pin.} c5 e3 cxd4 exd4 {The e-file is half open for your rook.} Be7 Bd3 O-O O-O', 'Bring the rook to e1 and a knight to e5.'],
       ['Against g6', 'd4 Nf6 Nf3 g6 {It makes room for the bishop on g7.} Bg5 {The same bishop move.} Bg7 Nbd2 {Prepare e4.} O-O e4 {Take the whole centre.} d6 c3 {A wall against the bishop on g7.}', 'Play Be2 or Bc4 and castle. You have more space.'],
     ],
-    defend: null },
+    defend: [
+      ['Hit b2', 'd4 Nf6 Nf3 e6 Bg5 c5 {Attack d4.} e3 Qb6 {The bishop left the queenside, so b2 is weak.} Nbd2 Qxb2 {Take it. You will need care, but a pawn is a pawn.} Bd3 d5 {Close the centre before White opens it.} O-O c4 {Win time against the bishop.}', 'Bring the queen home over b6 or a3 and develop with Nc6 and Be7. White has some play, you have a pawn.'],
+      ['White guards with Qc1', 'd4 Nf6 Nf3 e6 Bg5 c5 e3 Qb6 Qc1 Ne4 {Chase the bishop. The knight stands well here.} Bf4 d5 c3 Nc6 {Press on d4.}', 'Play Be7 and castle. The white queen stands on an odd square.'],
+    ] },
   { id: 'stonewall', name: 'Stonewall Attack', side: 'w', section: 'd4', level: 1, key: 'd4 d5 e3 Nf6 Bd3 e6 f4 c5 c3',
     about: 'Build a wall of pawns on c3, d4, e3 and f4, put a knight on e5 and attack the king. Hardly any theory. The price is a bad bishop on c1.',
     ideas: ['Pawns on c3, d4, e3 and f4.', 'A knight on e5 that nobody can chase.', 'Queen to f3 and h3, then go for h7.'],
@@ -312,7 +333,9 @@ export const MORE = [
       ['Black trades the bishop', 'd4 d5 e3 Nf6 Bd3 Bg4 f3 {Chase the bishop. The f-pawn can wait.} Bh5 c4 {Hit the centre while the bishop is far from the queenside.} e6 Nc3', 'Play Nge2 and castle. You have a flexible centre.'],
       ['Black plays g6', 'd4 d5 e3 Nf6 Bd3 g6 {It makes room for the bishop on g7.} f4 Bg7 Nf3 O-O O-O c5 c3 {Hold d4.} Nc6 Ne5', 'The knight on e5 is strong. Bring the other knight to f3 and the queen to e1 and h4.'],
     ],
-    defend: null },
+    defend: [
+      ['Break it from the side', 'd4 d5 e3 Nf6 Bd3 c5 {Attack before the wall is up.} c3 Nc6 {Press on d4.} f4 Bg4 {Your light bishop gets out: it can trade the knight that wants to go to e5.} Nf3 e6 O-O Bd6 {Watch e5.} Nbd2 O-O', 'Play Qb6 or cxd4 and Rc8. White’s bishop on c1 is very bad.'],
+    ] },
   { id: 'blackmar', name: 'Blackmar-Diemer Gambit', side: 'w', section: 'd4', level: 2, risky: true, gambit: true, key: 'd4 d5 e4 dxe4 Nc3 Nf6 f3',
     about: 'Play d4 and still get a wild open game. You give a pawn for the f-file and quick development. Loved at club level and in blitz. With exact play Black keeps the pawn.',
     ideas: ['Pawn to f3 to open the file.', 'Bishop to d3 or c4, castle, then queen to e1 and h4.', 'Never trade queens.'],
@@ -355,7 +378,10 @@ export const MORE = [
       ['Black guards e5', 'b4 e5 Bb2 d6 e3 Nf6 c4 {Take space.} Be7 Nf3 O-O Be2 {Prepare to castle.} e4 Nd4 {The centre is a good place for the knight.}', 'Castle and roll your queenside pawns with a4 and b5.'],
       ['Against d5', 'b4 d5 Bb2 Nf6 e3 {Now b4 is protected by the bishop on f1.} e6 b5 {Take space and take c6 from the knight.} c5 Nf3 Be7 c4', 'Play Be2 and castle. The pawn on b5 cramps Black.'],
     ],
-    defend: null },
+    defend: [
+      ['Take the centre', 'b4 e5 {Attack the pawn and take space.} Bb2 Bxb4 {Trade a centre pawn for the wing pawn and win time.} Bxe5 Nf6 {Develop.} c4 O-O {King first.} Nf3 Nc6 {Chase the bishop.} Bb2 d5 {Open the middle: you are ahead.}', 'Play Re8 and Bg4. White is still busy with the bishop.'],
+      ['White defends with a3', 'b4 e5 a3 d5 {Two pawns in the centre.} Bb2 Bd6 {Guard e5.} Nf3 Qe7 {Guard it again and look at b4.} e3 Nf6 c4 dxc4 Bxc4 O-O', 'Play Nbd7 and e4. You have easy development.'],
+    ] },
 
   // ---------------------------------------------------------------- Black against e4
   { id: 'sveshnikov', name: 'Sicilian, Sveshnikov', side: 'b', section: 'be4', level: 3, key: 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5',
@@ -367,7 +393,9 @@ export const MORE = [
       ['Knight to d5', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 d6 Nd5 {The knight jumps in at once and offers a trade.} Nxd5 {Trade the strong knight.} exd5 Nb8 {It goes to d7 and helps your pawns.} c4 a6 {Send the other knight home.} Nc3 Be7 Be2 O-O', 'Push f5 and play on the king’s side. White plays on the other side.'],
       ['Quiet retreat', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Nb3 Bb4 {Pin the knight that guards e4.} Bd3 d5 {Break in the centre at once.} exd5 Nxd5', 'You are already equal. Castle and enjoy the free game.'],
     ],
-    defend: null },
+    defend: [
+      ['The positional way', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 {Look at d6 at once.} d6 Bg5 {Pin the knight that guards d5.} a6 Na3 b5 Nd5 {The square is yours.} Be7 Bxf6 {Trade the guard.} Bxf6 c3 {Bring the other knight back over c2.} O-O Nc2', 'Play a4 against b5, and a knight to e3. Everything turns around d5.'],
+    ] },
   { id: 'accelerated', name: 'Sicilian, Accelerated Dragon', side: 'b', section: 'be4', level: 2, key: 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6',
     about: 'A Dragon that keeps the d-pawn at home, so you can sometimes play d5 in one go. That saves a move and avoids the most dangerous attacks. White’s best answer is to take space with c4.',
     ideas: ['Bishop to g7 as fast as possible.', 'Push d5 in one step if you can.', 'Against c4, trade pieces: you have less space.'],
@@ -376,7 +404,9 @@ export const MORE = [
       ['The bind', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 c4 {White stops d5 for a long time.} Nf6 {Attack e4 before the bishop move.} Nc3 d6 {Hold e5.} Be2 Nxd4 {Trade. With less space, fewer pieces help you.} Qxd4 Bg7 {Look at the queen.} Be3 O-O Qd2 Be6 {Press on c4.}', 'Play Qa5 and Rfc8 against c4. Look for b5 or f5.'],
       ['White takes too early', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nxc6 bxc6 {Take towards the centre.} Qd4 Nf6 {Block the diagonal and develop.} e5 Nd5 {A strong square.} Bc4 Qb6 {Offer a trade. White’s attack is gone.}', 'Trade queens if White allows it, then attack e5 with Bg7 and d6.'],
     ],
-    defend: null },
+    defend: [
+      ['The Maróczy Bind', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 c4 {Stop d5 for good. Black has not forced your knight to c3 yet, so you can.} Bg7 Be3 {Guard d4.} Nf6 Nc3 O-O Be2 d6 O-O {You have a big, safe centre.} Bd7 Qd2', 'Play f3, Rac1 and b3. Avoid trades: Black needs them, you do not.'],
+    ] },
   { id: 'kan', name: 'Sicilian, Kan', side: 'b', section: 'be4', level: 2, key: 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6',
     about: 'The flexible Sicilian. Small pawn moves cover b5 and d5, the queen goes to c7, and you decide on the rest later. There is much less to learn than in the Najdorf.',
     ideas: ['Take b5 away with a6.', 'Queen to c7 looks down the file.', 'Expand with b5 and put a bishop on b7.'],
@@ -385,7 +415,9 @@ export const MORE = [
       ['Knight to c3', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Nc3 Qc7 {Look at c3 and e5.} Bd3 Nf6 {Develop.} O-O Bc5 {Attack the knight in the centre.} Nb3 Be7 {Step back. The knight has left d4.} f4 d6 {Stop e5.}', 'Play b5, Bb7 and Nbd7. Castle when White’s attack is clear.'],
       ['White takes space', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6 {Attack e4.} Nc3 Bb4 {Pin the knight and attack e4 again.} Qd3 Nc6 {Challenge the knight in the centre.} Nxc6 dxc6 {Trade queens or get a comfortable game.} Qxd8+ Kxd8', 'The endgame is equal, and your king is well placed in the centre.'],
     ],
-    defend: null },
+    defend: [
+      ['Space and safety', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 {Guard e4 before anything else.} Nf6 O-O {King first.} Qc7 Qe2 {Guard e4 again and prepare c4 or f4.} d6 c4 {Now take the bind.} g6 Nc3 Bg7 Nf3', 'Play Bf4 and Rad1. The pawn on d6 will need constant care.'],
+    ] },
   { id: 'czechpirc', name: 'Czech Defence', side: 'b', section: 'be4', level: 1, key: 'e4 d6 d4 Nf6 Nc3 c6',
     about: 'Small pawn moves to d6 and c6, and then a strike. You can use the same setup against e4 and d4. It is solid, rarely seen and quick to learn.',
     ideas: ['Pawns on d6 and c6.', 'Queen to a5 against f4.', 'Bishop to g7 against quiet moves.'],
@@ -394,7 +426,9 @@ export const MORE = [
       ['Quiet knight', 'e4 d6 d4 Nf6 Nc3 c6 Nf3 g6 {Against quiet play, send the bishop to g7.} Be2 Bg7 {It presses on d4.} O-O O-O {King first.} h3 Nbd7 {Support e5.} Be3 e5 {Take your share of the centre.}', 'Play Re8 and Qc7. Your pieces press on e4.'],
       ['Early e5', 'e4 d6 d4 Nf6 Nc3 c6 e5 {White pushes too soon.} dxe5 {Take.} dxe5 Qxd1+ {Trade queens so the pawn on e5 gets weak.} Kxd1 Ng4 {Attack e5 and f2.} Ke1 Nxe5 {The pawn is yours.} f4 Ned7 {Step back. You are a pawn up.}', 'Develop with e6 and Bb4 or Bc5. White’s king has lost the right to castle.'],
     ],
-    defend: null },
+    defend: [
+      ['Three pawns', 'e4 d6 d4 Nf6 Nc3 c6 f4 {Take all the space Black leaves.} Qa5 Bd3 {Guard e4.} e5 Nf3 {Develop. Do not hurry with the pawns.} Bg4 Be3 {Everything is guarded.} Nbd7 O-O', 'Play Qe1 to break the pin and prepare Qh4. You have the bigger centre.'],
+    ] },
   { id: 'modern', name: 'Modern Defence', side: 'b', section: 'be4', level: 2, key: 'e4 g6 d4 Bg7',
     about: 'Let White have the centre and shoot at it from g7. Like the Pirc, but the knight waits, so White cannot chase it with e5. You need to be happy with less space.',
     ideas: ['Bishop to g7, pawn to d6.', 'Expand with a6 and b5.', 'Hit the centre with c5 or e5.'],
@@ -403,7 +437,9 @@ export const MORE = [
       ['Knight to f3', 'e4 g6 d4 Bg7 Nf3 d6 Be2 Nf6 {Now attack e4.} Nc3 O-O {King first.} O-O c6 {Cover d5 and prepare b5.} h3 Qc7 {Support e5.} Be3 e5 {Hit the centre.}', 'Bring the knight to d7 and the rook to e8. You press on e4.'],
       ['Austrian Attack', 'e4 g6 d4 Bg7 Nc3 d6 f4 a6 {Stay flexible. A knight on f6 would only be a target.} Nf3 b5 {Gain space.} Bd3 Bb7 {Aim at e4.} O-O Nd7 e5 e6 {Close the king’s side and keep d5 for your pieces.}', 'Put a knight on e7 and play c5. White’s centre can fall apart.'],
     ],
-    defend: null },
+    defend: [
+      ['The big centre', 'e4 g6 d4 Bg7 Nc3 {Develop and guard e4.} d6 Be3 {Prepare Qd2.} a6 Qd2 {Now Bh6 can trade Black’s best piece.} b5 f3 {Hold e4 and stop Ng4.} Nd7 h4 {Attack before Black has castled.} h5 Nh3', 'Castle long and play Ng5. Black will not find a safe place for the king.'],
+    ] },
   { id: 'nimzowitsch', name: 'Nimzowitsch Defence', side: 'b', section: 'be4', level: 2, key: 'e4 Nc6',
     about: 'Answer e4 with a knight. It is sound enough and takes everyone out of their preparation on move one. If White plays Nf3, you can still go back to e5.',
     ideas: ['Invite d4 and hit back with d5.', 'Get the bishop to f5 or g4 before e6.', 'Break up the centre with f6.'],
@@ -413,7 +449,9 @@ export const MORE = [
       ['Knight to f3', 'e4 Nc6 Nf3 d6 {Keep it original. e5 would also be fine.} d4 Nf6 {Attack e4.} Nc3 Bg4 {Pin the knight that guards d4.} Be3 a6 {Keep white pieces off b5.} Be2 e6', 'Play Be7 and castle. You have a solid setup.'],
       ['Knight to c3', 'e4 Nc6 d4 d5 Nc3 dxe4 {Take.} d5 Ne5 {The knight stands well in the centre.} Bf4 Ng6 {Attack the bishop.} Bg3 f5 {Hold the extra pawn.}', 'Play Nf6 and e5. You are a pawn up, but take care of your king.'],
     ],
-    defend: null },
+    defend: [
+      ['Develop and keep the plus', 'e4 Nc6 d4 {Take the centre.} d5 e5 {Gain space. The knight on c6 blocks the c-pawn, so Black cannot attack your chain in the normal way.} Bf5 c3 {Hold d4 firmly.} e6 Ne2 {Head for g3 and the bishop on f5.} Nge7 Ng3 Bg6 h4 {Chase it.}', 'Play h5 and Bd3. You have space and time.'],
+    ] },
   { id: 'owen', name: 'Owen’s Defence', side: 'b', section: 'be4', level: 2, key: 'e4 b6 d4 Bb7',
     about: 'Put the bishop on b7 and let it stare at e4. It is a little passive, but easy to learn. It is named after John Owen, who beat Paul Morphy with it in 1858.',
     ideas: ['Bishop to b7 attacks e4.', 'Pin the knight on c3 with Bb4.', 'Hit the centre with c5.'],
@@ -431,7 +469,9 @@ export const MORE = [
       ['Like Miles', 'e4 a6 {The famous shock.} d4 b5 {Take space on the side and make room for the bishop.} Nf3 Bb7 {Attack e4.} Bd3 Nf6 {Attack it again.} Qe2 e6 {Open the other bishop.} O-O c5 {Hit the centre.} c3 {It supports d4.} Be7', 'Castle and press on e4 and d4. Trade on d4 to open the c-file.'],
       ['White attacks b5', 'e4 a6 d4 b5 a4 {White hits the pawn at once.} b4 {Push past and keep c3 from the knight.} Nf3 Bb7 Bd3 e6 {Open your bishop.} O-O c5 {Now hit d4.}', 'Develop with Nf6 and Be7. The pawn on b4 cramps White a little.'],
     ],
-    defend: null },
+    defend: [
+      ['Centre and pressure', 'e4 a6 d4 {Take the centre.} b5 Nf3 Bb7 Bd3 {Guard e4.} e6 O-O Nf6 Qe2 {Guard e4 again. It cannot be shaken now.} c5 c3 {Hold d4.} cxd4 cxd4 Nc6 a4 {Attack b5 while Black is busy.} b4 Nbd2', 'Play e5 and Ne4. You have the centre and a safer king.'],
+    ] },
 
   // ---------------------------------------------------------------- Black against d4
   { id: 'qga', name: 'Queen’s Gambit Accepted', side: 'b', section: 'bd4', level: 1, key: 'd4 d5 c4 dxc4',
@@ -453,7 +493,9 @@ export const MORE = [
       ['Bishop to g5', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 h6 {Ask the bishop. This avoids the wildest lines.} Bxf6 Qxf6 {You have the bishop pair.} e3 Nd7 {Support e5 and c5.} Bd3 dxc4 {Take when the bishop has moved.} Bxc4 g6 {The bishop goes to g7.} O-O Bg7', 'Castle and play for e5 or c5. Open lines help your bishops.'],
       ['White trades', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6 cxd5 exd5 {Open your bishop on c8.} Bg5 Be7 {Break the pin.} e3 Bf5 {The bishop gets out. You solved the main problem.} Bd3 Bxd3 {Trade the bishop that aims at your king.} Qxd3 Nbd7', 'Castle and play Re8 and Ne4. You are equal.'],
     ],
-    defend: null },
+    defend: [
+      ['Quiet with Qc2', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 {Guard c4 and keep the game under control.} Nbd7 Qc2 {Prepare e4 and avoid the Meran.} Bd6 Be2 {Get ready to castle.} O-O O-O dxc4 Bxc4 {The bishop looks at e6.} b5 Be2 Bb7 Rd1', 'Push e4 when the pieces are ready. The c-file will be yours.'],
+    ] },
   { id: 'tarrasch', name: 'Tarrasch Defence', side: 'b', section: 'bd4', level: 2, key: 'd4 d5 c4 e6 Nc3 c5',
     about: 'Free pieces in return for one lonely pawn. You accept an isolated pawn on d5 and get open lines for everything. A good way to learn active play.',
     ideas: ['Hit back with c5 on move three.', 'Develop fast: Nc6, Nf6, Be7, castle.', 'The pawn on d5 supports a knight on e4.'],
@@ -462,7 +504,9 @@ export const MORE = [
       ['Quiet e3', 'd4 d5 c4 e6 Nc3 c5 e3 Nf6 {Develop.} Nf3 Nc6 {Mirror White.} a3 a6 {Keep the balance and prepare to take on c4.} dxc5 Bxc5 {You develop while taking back.} b4 Ba7 {The bishop looks at e3 and f2.}', 'Castle. The position is equal and easy to play.'],
       ['White takes twice', 'd4 d5 c4 e6 Nc3 c5 cxd5 exd5 dxc5 d4 {Push. The knight has to move.} Na4 b5 {Chase the knight and open lines.} cxb6 axb6 {Your rook joins without moving and looks at the knight.}', 'You are a pawn down for open lines and a strong pawn on d4. Play Bd7 and b5 to chase the knight.'],
     ],
-    defend: null },
+    defend: [
+      ['The Rubinstein way', 'd4 d5 c4 e6 Nc3 c5 cxd5 {Give Black the lonely pawn.} exd5 Nf3 {Block and attack: d4 is your square.} Nc6 g3 {The bishop on g2 will look at d5.} Nf6 Bg2 Be7 O-O O-O dxc5 {Now the pawn on d5 stands alone.} Bxc5 Na4 {Chase the bishop and take c5.}', 'Play Bg5 and Rc1. Put a knight on d4 and press on d5.'],
+    ] },
   { id: 'chigorin', name: 'Chigorin Defence', side: 'b', section: 'bd4', level: 2, key: 'd4 d5 c4 Nc6',
     about: 'Mikhail Chigorin believed a knight can be better than a bishop, and this defence shows why. You develop fast, give up bishops for knights and strike with e5.',
     ideas: ['Pieces first, pawns later.', 'Bishop to g4 and take on f3.', 'Push e5 to open the centre.'],
@@ -471,7 +515,9 @@ export const MORE = [
       ['Knight to c3', 'd4 d5 c4 Nc6 Nc3 dxc4 {Take the pawn.} Nf3 Nf6 {Stop e4.} e4 Bg4 {Attack the defender of d4.} Be3 e6 {Open the other bishop.} Bxc4 Bb4 {Pin the knight and attack e4.} Qc2 O-O', 'Press on e4 and d4. Taking on f3 is often strong.'],
       ['White takes', 'd4 d5 c4 Nc6 cxd5 Qxd5 {Take back. The queen attacks d4.} e3 e5 {Open the centre at once.} Nc3 Bb4 {Pin the knight.} Bd2 Bxc3 {Trade so the queen keeps its square.} bxc3 Nf6 {Develop.} c4 Qd6', 'Castle, then use the open lines. White’s king is still in the middle.'],
     ],
-    defend: null },
+    defend: [
+      ['Take and get two bishops', 'd4 d5 c4 Nc6 Nc3 {Attack d5.} dxc4 Nf3 {Develop and stop e5.} Nf6 e4 {The full centre. The pawn on c4 can wait.} Bg4 Be3 {Guard d4.} Bxf3 gxf3 {You have two bishops and an iron centre.} e5 dxe5', 'Take back on c4 and castle long. The open g-file is for your rook.'],
+    ] },
   { id: 'bogo', name: 'Bogo-Indian Defence', side: 'b', section: 'bd4', level: 2, key: 'd4 Nf6 c4 e6 Nf3 Bb4+',
     about: 'A bishop check on move three makes life simple. You trade a piece, castle and put your pawns on dark squares with d6 and e5. It fits well with the Nimzo-Indian.',
     ideas: ['Check on b4 and trade bishops.', 'Then put pawns on d6 and e5.', 'Castle early.'],
@@ -480,7 +526,9 @@ export const MORE = [
       ['Knight to d2', 'd4 Nf6 c4 e6 Nf3 Bb4+ Nbd2 O-O {King first.} a3 Bxd2+ {Trade. White has the bishop pair, you have quick play.} Bxd2 d6 {Control e5.} Bg5 Nbd7 {Support the knight on f6.} e3 h6 Bh4 b6 {The bishop goes to b7.}', 'Put the bishop on b7 and play c5 or e5.'],
       ['Knight to c3', 'd4 Nf6 c4 e6 Nf3 Bb4+ Nc3 O-O {This is a Nimzo-Indian now.} e3 b6 {Prepare Bb7 to control e4.} Bd3 Bb7 O-O d5 {Take the centre.} cxd5 exd5', 'Play Bd6 and Ne4. You are solid and active.'],
     ],
-    defend: null },
+    defend: [
+      ['Keep the pieces', 'd4 Nf6 c4 e6 Nf3 Bb4+ Bd2 {The simplest block.} Qe7 g3 {The bishop belongs on g2.} Nc6 Bg2 {Look at the long diagonal.} Bxd2+ Nbxd2 {Take with this knight and guard e4.} d6 O-O O-O e4 {The centre is yours.}', 'Play d5 when Black pushes e5, then gain space with c5 or b4.'],
+    ] },
   { id: 'budapest', name: 'Budapest Gambit', side: 'b', section: 'bd4', level: 2, gambit: true, key: 'd4 Nf6 c4 e5',
     about: 'A lively answer to d4. You offer a pawn on move two and usually win it back with active pieces. It contains one of the prettiest traps in chess: a mate by a knight on d3.',
     ideas: ['Knight to g4 goes after e5.', 'Check on b4 and queen to e7.', 'Win the pawn back, then play against c4.'],
@@ -501,5 +549,8 @@ export const MORE = [
       ['Main line', 'd4 d5 c4 e5 dxe5 d4 Nf3 Nc6 {Defend d4 and attack e5.} g3 {The bishop goes to g2 and looks at your queenside.} Be6 {Attack c4 and develop.} Nbd2 Qd7 {Prepare to castle long and Bh3.} Bg2 O-O-O {King safe and rook behind the d-pawn.} O-O h5 {Go at the white king.}', 'Push h4 and trade bishops with Bh3. You have a real attack for the pawn.'],
       ['White plays a3', 'd4 d5 c4 e5 dxe5 d4 Nf3 Nc6 a3 Nge7 {The knight goes to g6 and attacks e5.} b4 Ng6 {Attack e5 again.} Bb2 a5 {Break up the queenside pawns.} b5 Ncxe5 {You have the pawn back.} Nxe5 Nxe5', 'You have equal material and a strong d-pawn.'],
     ],
-    defend: null },
+    defend: [
+      ['Fianchetto and surround', 'd4 d5 c4 e5 dxe5 d4 Nf3 {Attack d4, and leave the e-pawn at home: e3 walks into a famous trap.} Nc6 g3 {The bishop will look at c6 and b7.} Bg4 Bg2 {Develop.} Qd7 O-O O-O-O {Black castles long, so you know where to attack.} Qb3 {Look at b7 with queen and bishop.}', 'Play Rd1 and Nbd2, then push b4. You are a pawn up with an attack.'],
+      ['Black plays Nge7', 'd4 d5 c4 e5 dxe5 d4 Nf3 Nc6 g3 Nge7 Bg2 {Finish the kingside first.} Ng6 Bg5 {Win time against the queen.} Qd7 O-O h6 Bf4 {Guard e5 and offer a trade.}', 'If Black takes on f4, your pawns are doubled, but the e5 pawn is safe and strong. Play Nbd2 next.'],
+    ] },
 ];

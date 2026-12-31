@@ -521,7 +521,7 @@ async function body(req, most) {
 }
 const JS = 'text/javascript', PAGES = { '/': ['public/index.html', 'text/html'], '/style.css': ['public/style.css', 'text/css'] };
 for (const f of fs.readdirSync(path.join(ROOT, 'public'))) if (f.endsWith('.js')) PAGES[`/${f}`] = [`public/${f}`, JS];
-for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-more', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
+for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-black', 'lessons-find', 'lessons-more', 'lessons-rare', 'lessons-white', 'lessons-words', 'opening-names', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
 const server = http.createServer(async (req, res) => {
   try {
     // Only this computer, and only our own page: other sites cannot drive the board.
