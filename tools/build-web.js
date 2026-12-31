@@ -12,10 +12,13 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT);
 for (const d of ['node', 'engine', 'icons']) fs.cpSync(path.join(ROOT, 'web', d), path.join(OUT, d), { recursive: true });
 for (const f of fs.readdirSync(ROOT).filter((x) => x.endsWith('.js'))) write(f, read(f).replace(/ from 'node:(\w+)'/g, " from './node/$1.js'"));
-for (const f of fs.readdirSync(path.join(ROOT, 'public'))) write(f, read(`public/${f}`));
+const page = fs.readdirSync(path.join(ROOT, 'public'));
+for (const f of page) { if (fs.existsSync(path.join(OUT, f))) throw new Error(`Two files are called ${f}.`); write(f, read(`public/${f}`)); }
 for (const f of ['worker.js', 'start.js', 'manifest.json']) write(f, read(`web/${f}`));
 write('style.css', read('public/style.css') + read('web/web.css'));
-write('index.html', swap(swap(read('public/index.html'), 'src="board.js"', 'src="start.js"'), '</head>', `<link rel="manifest" href="manifest.json">
+// The page's modules are named up front, so the browser fetches them together instead of one after another.
+const modules = [...page, 'bots.js', 'chess.js', 'commentary.js', 'lessons.js', 'lessons-more.js', 'pgn.js', 'sites.js'].filter((f) => f.endsWith('.js')).map((f) => `<link rel="modulepreload" href="${f}">\n`).join('');
+write('index.html', swap(swap(read('public/index.html'), 'src="board.js"', 'src="start.js"'), '</head>', `${modules}<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Blunder Lagoon">
 <meta name="mobile-web-app-capable" content="yes">

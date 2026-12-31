@@ -485,7 +485,7 @@ async function body(req, most) {
   try { return (s && JSON.parse(s)) || {}; } catch { throw new Refused('Bad JSON.'); }
 }
 const JS = 'text/javascript', PAGES = { '/': ['public/index.html', 'text/html'], '/style.css': ['public/style.css', 'text/css'] };
-for (const f of ['board', 'faces', 'chat', 'icons', 'pieces']) PAGES[`/${f}.js`] = [`public/${f}.js`, JS];
+for (const f of fs.readdirSync(path.join(ROOT, 'public'))) if (f.endsWith('.js')) PAGES[`/${f}`] = [`public/${f}`, JS];
 for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-more', 'pgn', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
 const server = http.createServer(async (req, res) => {
   try {
