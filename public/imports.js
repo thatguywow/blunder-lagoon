@@ -17,7 +17,7 @@ export async function dropGames(ids, row) {
   set({ picking: false }); picked.clear(); await FILL.games();
   toast(ids.length === 1 ? 'Game deleted.' : `${r.gone} games deleted.`, false, async () => { await call('undelete', { ids }); FILL.games(); });
 }
-export const sure = (head, words) => new Promise((done) => { const d = $('sureDlg'); d.querySelector('h2').textContent = head; d.querySelector('p').textContent = words; d.returnValue = ''; d.onclose = () => done(d.returnValue === 'yes'); d.showModal(); });
+export const sure = (head, words, keepIt = 'Keep them') => new Promise((done) => { const d = $('sureDlg'); d.querySelector('h2').textContent = head; d.querySelector('p').textContent = words; d.querySelector('[data-close]').textContent = keepIt; d.returnValue = ''; d.onclose = () => done(d.returnValue === 'yes'); d.showModal(); });
 $('sureYes').onclick = () => $('sureDlg').close('yes');
 
 const SITE = { chesscom: 'Chess.com', lichess: 'Lichess' };
@@ -51,22 +51,23 @@ export function readImport(keepList) {
   sides2();
 }
 const knownNames = () => [...prefs.handles, ...(prefs.accounts || []).map((a) => a.user), ...(prefs.name === 'You' ? [] : [prefs.name])].map((n) => n.toLowerCase());
+let failed = ''; const told = (words) => { failed = words; }; // what went wrong is said where the player is looking
 async function busyWith(words, job) { // one request at a time, with a sign that something happens
   if (working) return null;
   working = true; $('importCard').dataset.busy = ''; $('importGo').disabled = true; say2(words);
-  const r = await job(); working = false; delete $('importCard').dataset.busy; $('importGo').disabled = false; if (!r) say2('');
+  failed = ''; const r = await job(); working = false; delete $('importCard').dataset.busy; $('importGo').disabled = false; if (!r) say2(failed, true);
   return r;
 }
 async function bring(pgn, as) { // into the list, and straight to the review if it is one game
-  const r = await busyWith('Opening the game.', () => call('import', { pgn, me: as })); if (!r) return;
+  const r = await busyWith('Opening the game.', () => call('import', { pgn, me: as }, told)); if (!r) return;
   if (!'wb'.includes(as) && !prefs.handles.includes(as)) { prefs.handles = [...prefs.handles, as].slice(-6); keep(); }
   resetImport();
-  const only = r.ids.length === 1 ? r.ids[0] : !r.ids.length && r.same.length === 1 ? r.same[0] : null;
+  const all = [...r.ids, ...r.same], only = all.length === 1 ? all[0] : null;
   if (only) return openGame(only, () => { set({ review: 'summary', overFor: '' }); if (r.known) toast(r.turned ? 'This game was here already. Now you see it from the other side.' : 'You imported this game before.'); });
-  toast(r.ids.length ? `${r.ids.length} games imported.${r.known ? ` ${r.known} were here already.` : ''} Pick one to review.` : r.known ? 'You imported these already. They are in the list.' : `No game with ${as} in it.`); FILL.games();
+  toast(r.ids.length ? `${r.ids.length === 1 ? '1 game' : `${r.ids.length} games`} imported.${r.known ? ` ${r.known} ${r.known === 1 ? 'was' : 'were'} here already.` : ''} Pick one to review.` : r.known ? 'You imported these already. They are in the list.' : `No game with ${as} in it.`); FILL.games();
 }
 async function showPlayer(site, user) { // the newest games of a player, to pick from
-  const r = await busyWith(`Getting the latest games of ${user} from ${SITE[site]}.`, () => call('fetch', { site, user })); if (!r) return;
+  const r = await busyWith(`Getting the latest games of ${user} from ${SITE[site]}.`, () => call('fetch', { site, user }, told)); if (!r) return;
   const same = (a) => a.site === site && a.user.toLowerCase() === user.toLowerCase();
   prefs.accounts = [{ site, user }, ...(prefs.accounts || []).filter((a) => !same(a))].slice(0, 4); keep();
   input.value = ''; readImport(); drawAccounts();
@@ -85,9 +86,9 @@ async function showPlayer(site, user) { // the newest games of a player, to pick
 }
 async function getGame(users) {
   const link = input.value.trim(), site = what.site;
-  const r = await busyWith(`Getting it from ${SITE[site]}.`, () => call('fetch', { link, users })); if (!r) return;
+  const r = await busyWith(`Getting it from ${SITE[site]}.`, () => call('fetch', { link, users }, told)); if (!r) return;
   if (r.ask) { // chess.com lists games by player only
-    say2(r.missed ? `This game was not found with ${r.missed}. Try the other player's name.` : 'Chess.com finds games by player. Who played this game?', !!r.missed);
+    say2(r.missed ? `This game was not found with ${r.missed}. Try the other player’s name.` : 'Chess.com finds games by player. Who played this game?', !!r.missed);
     const f = el('<form class="ask"><input class="field" placeholder="Chess.com username" aria-label="Chess.com username" spellcheck="false" autocomplete="off" maxlength="30"><button class="go">Find game</button></form>');
     f.onsubmit = (e) => { e.preventDefault(); const u = f.firstChild.value.trim(); if (u) getGame([u]); };
     $('importGo').hidden = true; $('importWho').replaceChildren(f); f.firstChild.focus(); return;
@@ -96,7 +97,7 @@ async function getGame(users) {
   if (r.user) { const n = [found[0]?.white, found[0]?.black].find((x) => x?.toLowerCase() === r.user.toLowerCase()); if (n && !me && users.length > 1) me = n; }
   if (found.length === 1 && me) bring(r.pgn, me);
 }
-async function openBoard(fen) { if (await busyWith('', () => call('board', { fen }))) { resetImport(); await waitFor(() => S.free && S.fens[0].split(' ')[0] === fen.split(' ')[0]); set({ from: null, review: null, at: null, screen: 'game' }); draw(); } }
+async function openBoard(fen) { if (await busyWith('', () => call('board', { fen }, told))) { resetImport(); await waitFor(() => S.free && S.fens[0].split(' ')[0] === fen.split(' ')[0]); set({ from: null, review: null, at: null, screen: 'game' }); draw(); } }
 async function readFile(f) { if (!f) return; if (f.size > 11e6) return toast('This file is too big. Split it into smaller ones.'); input.value = (await f.text()).trim(); readImport(); }
 input.oninput = () => readImport();
 input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !/\n/.test(input.value)) { e.preventDefault(); if (!$('importGo').disabled && !$('importGo').hidden) $('importGo').click(); } };

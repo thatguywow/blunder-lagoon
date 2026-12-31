@@ -9,12 +9,12 @@ import { lessonMove } from './lesson.js';
 import { attempt } from './recap.js';
 import { draw } from './screens.js';
 
-export async function call(name, data = {}) { // the reply, or null after showing the error
+export async function call(name, data = {}, tell = toast) { // the reply, or null after telling what went wrong
   try {
     const res = await fetch('/api/player/' + name, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), out = await res.json();
     if (res.ok) return out;
-    toast(out.error);
-  } catch { toast('The chess server is not running. Open "Play Chess" again.', true); }
+    tell(out.error);
+  } catch { toast('The chess server is not running. Open “Play Chess” again.', true); }
   draw();
   return null;
 }

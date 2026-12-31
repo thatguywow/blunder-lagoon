@@ -32,7 +32,7 @@ function drawColours() { // White, random or Black, on both choosing screens
   const list = [['w', 'Play White', king('K', '#d9d6d0')], ['r', 'Random colour', '<svg viewBox="0 0 45 45"><rect width="23" height="45" fill="#d9d6d0"/><rect x="22.5" width="22.5" height="45" fill="#57534f"/><text x="22.5" y="33" text-anchor="middle" font-size="30" font-weight="800" fill="#fff" stroke="#2b2926" stroke-width="5" paint-order="stroke">?</text></svg>'], ['b', 'Play Black', king('k', '#8d8882')]];
   for (const box of document.querySelectorAll('.colours')) box.replaceChildren(...list.map(([c, words, art]) => { const x = el(`<button role="radio" aria-label="${words}" title="${words}" aria-checked="${opt.colour === c}" class="${opt.colour === c ? 'on' : ''}">${art}</button>`); x.onclick = () => { opt.colour = c; keep(); drawColours(); draw(); }; return x; }));
   const s = STARTS.find((x) => x.id === opt.start) || STARTS[0]; $('timeOpen').innerHTML = `${ICON.clock}<span>${timeName(opt.time)}</span>${ICON.down}`;
-  $('optOpen').innerHTML = `${ICON.gear}<span>${s.id === 'standard' ? 'Options' : s.name}</span>`; $('optOpen').title = 'Starting position and other options'; $('optOpen').setAttribute('aria-label', `Options${s.id === 'standard' ? '' : `, ${s.name}`}`);
+  $('optOpen').innerHTML = `${ICON.gear}<span>${s.id === 'standard' ? 'Options' : s.name}</span>`; $('optOpen').title = 'Starting position and other options'; $('optOpen').classList.toggle('changed', s.id !== 'standard'); $('optOpen').setAttribute('aria-label', `Options${s.id === 'standard' ? '' : `, ${s.name}`}`);
 }
 function drawTimes(box, picked) { // the time controls, on both choosing screens
   const same = (t) => (opt.time ? t && t.base === opt.time.base && t.inc === opt.time.inc : !t);

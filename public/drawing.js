@@ -109,7 +109,7 @@ export function drawSides() {
   if (S.free && !preview()) { for (const [who, c] of [['you', S.you], ['rival', S.you === 'w' ? 'b' : 'w']]) { $(who + 'Name').textContent = c === 'w' ? 'White' : 'Black'; face(who + 'Face', () => kingFace(c), { id: `king ${c} ${prefs.pieces}` }); } face('meFace', myFace); }
   else { face('rivalFace', portrait, r); for (const id of ['youFace', 'meFace']) face(id, myFace); }
   $('main').classList.toggle('flipped', flipped);
-  bar.hidden = !prefs.evalbar; bar.style.visibility = (L || D) && !preview() ? 'hidden' : '';
+  bar.hidden = !prefs.evalbar; bar.style.visibility = (preview() ? opt.start !== 'standard' : L || D) ? 'hidden' : ''; // nobody has looked at another starting position yet
   if (e) {
     bar.style.setProperty('--white', Math.min(97, Math.max(3, e.won || e.mate !== undefined ? (e.chance > 50 ? 100 : 0) : e.chance)) / 100);
     bar.classList.toggle('turned', isBlack()); bar.classList.toggle('lead', e.chance >= 50);

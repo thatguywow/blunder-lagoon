@@ -115,6 +115,7 @@ export function phases(fens) { // opening, middlegame or endgame for each positi
   });
 }
 
+const TIMES = ['', 'Once', 'Twice', 'Three times', 'Four times', 'Five times', 'Six times', 'Seven times', 'Eight times', 'Nine times'];
 const ADVICE = {
   mated: ['walked into checkmate', 'Before each move, look at every check your opponent has.'],
   hanging: ['left a piece open to capture', 'Before you let go of a piece, ask what your opponent can take.'],
@@ -151,7 +152,7 @@ export function summarise(game, fens, grades, result, number) {
   const causes = {};
   wrong.forEach((g) => { const c = (causes[g.why] ??= [0, 0]); c[0]++; c[1] += g.loss; });
   const main = Object.entries(causes).map(([k, [n1, cost]]) => [k, n1, cost]).sort((x, y) => y[2] - x[2])[0]; // the habit that cost most
-  if (main) { const [what, tip] = ADVICE[main[0]]; text.push(`${main[1] === 1 ? 'Once' : main[1] === 2 ? 'Twice' : `${main[1]} times`} you ${what}. ${tip}`); }
+  if (main) { const [what, tip] = ADVICE[main[0]]; text.push(`${TIMES[main[1]] || `${main[1]} times`} you ${what}. ${tip}`); }
   else if (mine.length) text.push('You made no real mistakes.');
   out.text = text.filter(Boolean).join(' ');
   return out;

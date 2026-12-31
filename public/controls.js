@@ -57,7 +57,8 @@ export const ACTS = {
   walk: () => startWalk(), walkNext: forward, walkBack: forward, walkKey: () => { const k = nextKey(); if (k !== undefined) rideTo(k + 1); }, walkEnd: () => toSummary(), fix: () => drillGame(),
   new: () => open('bots'), toReview: () => { set({ overFor: '', review: 'summary' }); draw(); },
   more: () => { if (review) endReview(); open('games'); },
-  rematch: () => startGame(S.bot, S.you === 'w' ? 'b' : 'w', { time: S.clock && { base: S.clock.base, inc: S.clock.inc }, lesson: S.lesson }),
+  // The other colour this time, but an exercise from a set position is done once more as it was.
+  rematch: () => { const exercise = S.fens[0] !== START; startGame(S.bot, (S.you === 'w') === exercise ? 'w' : 'b', { time: S.clock && { base: S.clock.base, inc: S.clock.inc }, lesson: S.lesson, ...(exercise ? { fen: S.fens[0] } : S.start && { start: S.start }) }); },
 };
 $('startGame').onclick = () => startGame(opt.bot, opt.colour, { time: opt.time, start: opt.start, ...(opt.start === 'fen' && { fen: opt.fen }) });
 $('choose').onclick = () => $('startGame').click(); $('optOpen').onclick = () => open('options'); $('timeOpen').onclick = () => showTimes($('quickTimes').hidden); $('resume').onclick = () => open('game');
@@ -78,7 +79,7 @@ $('gear').onclick = () => open('settings'); $('mute').onclick = () => setPref('s
 $('download').onclick = () => { // the game as PGN, for other chess programs
   const f = S.fens[0].split(' '), name = (c) => (c === S.you ? prefs.name : rival().name + (S.guest ? '' : ' (bot)')), tag = (k, v) => `[${k} "${String(v).replace(/["\\]/g, '')}"]`;
   const tags = [tag('Event', S.guest ? 'Imported game' : S.free ? 'Analysis' : 'Training game'), tag('Site', S.guest ? '?' : 'Home'), tag('Date', S.guest ? (S.played ? [...S.played.split('-'), '??', '??'].slice(0, 3).join('.') : '????.??.??') : S.id.slice(0, 10).replaceAll('-', '.')), tag('Round', '-'), tag('White', name('w')), tag('Black', name('b')), tag('Result', S.result?.score || '*'), ...(S.guest?.rating ? [tag(S.you === 'w' ? 'BlackElo' : 'WhiteElo', S.guest.rating)] : []), ...(S.fens[0] === START ? [] : [tag('SetUp', '1'), tag('FEN', f.join(' '))])];
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`${tags.join('\n')}\n\n${S.moves.length ? numberedLine(S.fens[0], S.moves.map((m) => m.san)) : ''} ${S.result?.score || '*'}\n`], { type: 'application/x-chess-pgn' })); a.download = `chess-${S.id}.pgn`; a.click(); URL.revokeObjectURL(a.href);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`${tags.join('\n')}\n\n${S.moves.length ? numberedLine(S.fens[0], S.moves.map((m) => m.san), ' ') : ''} ${S.result?.score || '*'}\n`], { type: 'application/x-chess-pgn' })); a.download = `chess-${S.id}.pgn`; a.click(); URL.revokeObjectURL(a.href);
 };
 for (const [id, i] of [['first', 'first'], ['prev', 'prev'], ['next', 'next'], ['end', 'last'], ['download', 'download'], ['flip', 'flip'], ['gear', 'gear'], ['titleBack', 'back']]) $(id).innerHTML = ICON[i];
 for (const b of document.querySelectorAll('#rail [data-go]')) {

@@ -10,7 +10,7 @@ let spots = null; // position: { name, taught }. Made when the first game is loo
 
 function build() {
   const root = { next: new Map() }, add = (moves, mark) => { let at = root; moves.forEach((m, i) => { const san = bare(m); if (!at.next.has(san)) at.next.set(san, { next: new Map() }); mark(at = at.next.get(san), i); }); return at; };
-  for (const l of LINES) if (!l.also) add(l.moves.split(' '), (x) => { x.table = true; }).name = l.name;
+  for (const l of LINES) if (!l.also) add(l.moves.split(' '), (x) => { x.table = true; }).name = l.name.replace(/'/g, '’'); // the tables have plain ones
   // What the coach teaches in the sound openings: a gambit that costs a little is still theory there.
   for (const o of LESSONS) if (!o.risky && o.section !== 'rare') for (const mode of ['learn', 'defend']) { const c = course(o.id, mode), side = c.side === 'w' ? 0 : 1; for (const l of c.lines) add(l.moves, (x, i) => { if (i % 2 === side) x.taught = true; }); }
   spots = new Map(); const taught = new Set(), g = new Chess();
