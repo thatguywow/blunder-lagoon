@@ -1,6 +1,6 @@
 // The game review: walking through a game, trying again, the table and the graph.
 import { portrait } from './faces.js';
-import { $, CLASS, FAULTY, cap, icon, pct, praise, triedAs, weak } from './basics.js';
+import { $, CLASS, FAULTY, cap, icon, paint, pct, praise, triedAs, weak } from './basics.js';
 import { prefs } from './settings.js';
 import { S, ply, reached, retry, review, rival, screen, set, show } from './state.js';
 import { sound } from './sound.js';
@@ -49,7 +49,8 @@ export function drawReview() {
   $('review').hidden = !review; $('table').hidden = review !== 'summary';
   if (!review) return;
   drawGraph();
-  if (review !== 'summary' || !S.summary) { if (!S.summary) $('table').innerHTML = ''; return; }
+  if (!S.summary) paint($('table'), '');
+  if (review !== 'summary' || !S.summary) return;
   const { you, rival: them } = S.summary, num = (o, k) => o.count[k] || 0;
   // four columns, the same in every row: the word, your number, the icon, the other player's number
   const line = (words, a, b, mid = '', attrs = '') => `<tr ${attrs}><th scope="row">${words}</th><td>${a}</td><td class="mid" aria-hidden="true">${mid}</td><td>${b}</td></tr>`;
@@ -58,7 +59,7 @@ export function drawReview() {
   const text = (x) => x.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
   const html = `<table><thead>${line(S.opening || '', `<span class="face">${myFace()}</span>${text(prefs.name)}`, `<span class="face">${portrait(rival())}</span>${rival().name}`)}</thead><tbody>${line('Accuracy', `<b class="${S.you}">${pct(you.accuracy)}</b>`, `<b class="${S.you === 'w' ? 'b' : 'w'}">${pct(them.accuracy)}</b>`, '', 'class="acc"')}</tbody><tbody>`
     + Object.keys(CLASS).filter((k) => k !== 'forced' || num(you, k) + num(them, k)).map(row).join('') + `</tbody><tbody><tr><th colspan="4" class="sub">Accuracy by phase</th></tr>${['opening', 'middlegame', 'endgame'].map(phase).join('')}</tbody></table>`;
-  if ($('table').dataset.sum !== html.replace(/fc\d+/g, '')) { $('table').dataset.sum = html.replace(/fc\d+/g, ''); $('table').innerHTML = html; }
+  paint($('table'), html, html.replace(/fc\d+/g, '')); // portraits have a new number every time
 }
 // White's winning chance after every move: white area is White's share, like the bar beside the board.
 // Every move has its marker, in the colour of its rating. The ones that decided something are bigger and on top.

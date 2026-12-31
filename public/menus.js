@@ -5,7 +5,7 @@ import { portrait } from './faces.js';
 import { gift } from './gifts.js';
 import { ICON } from './icons.js';
 import { SETS, THEMES, grain } from './pieces.js';
-import { $, NAME, cap, day, el, movesOf, pct, waitFor, when } from './basics.js';
+import { $, NAME, cap, day, el, movesOf, paint, pct, waitFor, when } from './basics.js';
 import { keep, opt, pieceArt, prefs } from './settings.js';
 import { S, picking, playerOf, running, screen, set, touch } from './state.js';
 import { call } from './actions.js';
@@ -42,11 +42,15 @@ function drawTimes(box, picked) { // the time controls, on both choosing screens
 export function showTimes(on) { // under the bots: unfolds above the button, and folds when a time is picked
   $('quickTimes').hidden = !on; $('timeOpen').setAttribute('aria-expanded', on); if (on) drawTimes($('quickTimes'), () => showTimes(false));
 }
+// The way back to a running game. It can end while the bots are looked at, when the time runs out.
+export function drawGoing() {
+  const on = running(S); $('resume').hidden = !on;
+  if (on) paint($('resume'), `<span>Your game against ${botOf(S.bot).name}, move ${S.fens.at(-1).split(' ')[5]}</span><b>Continue</b>`);
+}
 export const FILL = {
   openings: () => fillOpenings(),
   async bots() {
-    const list = $('botList'), cont = $('resume'), going = running(S);
-    cont.hidden = !going; if (going) { cont.innerHTML = `<span>Your game against ${botOf(S.bot).name}, move ${Math.ceil(S.moves.length / 2)}</span><b>Continue</b>`; }
+    const list = $('botList'); drawGoing();
     const pick = () => { $('pickTalk').innerHTML = talkBox(botOf(opt.bot), greeting(botOf(opt.bot), pasts[opt.bot], pasts[opt.bot] ? 1 : 0), true); list.querySelectorAll('[data-bot]').forEach((b) => { b.classList.toggle('on', b.dataset.bot === opt.bot); b.setAttribute('aria-pressed', b.dataset.bot === opt.bot); }); };
     list.innerHTML = GROUPS.map((g) => `<section class="group"><h3>${g.name} <small>${range(g.id)}</small></h3><p>${g.note}</p><div class="bots">${BOTS.filter((b) => b.group === g.id).map((b) => `<button data-bot="${b.id}">${portrait(b)}${b.name}<small>${b.rating}</small></button>`).join('')}</div></section>`).join('');
     list.onclick = (e) => { const b = e.target.closest('[data-bot]'); if (!b) return; if (opt.bot === b.dataset.bot && e.detail > 1) return $('startGame').click(); opt.bot = b.dataset.bot; keep(); pick(); draw(); };
@@ -72,7 +76,7 @@ export const FILL = {
   },
   async games() {
     const list = await loadGames(), body = $('gamesBody'); drawAccounts();
-    for (const id of picked) if (!list.some((g) => g.id === id)) picked.delete(id);
+    for (const id of picked) if (!picking || !list.some((g) => g.id === id)) picked.delete(id);
     if (!list.length) { set({ picking: false }); return body.replaceChildren(empty('games', 'Games you finish or leave show up here, ready to review or continue.', 'Play a game', () => open('bots'))); }
     const head = el(`<div class="listhead"><h3>Your games <small>${list.length}</small></h3></div>`), tool = (words, fn, cls = '') => { const x = el(`<button class="link ${cls}">${words}</button>`); x.onclick = fn; head.append(x); return x; };
     if (picking) {

@@ -66,7 +66,7 @@ let drillTimer = 0;
 function startDrill(list, back = 'practice') {
   if (!list.length) return;
   if (G?.clock && !G.result && G.moves.length > 1) toast('Your game clock keeps running while you practise.');
-  set({ D: { all: list, list: list.slice(0, ROUND), i: 0, back, was: { review, at }, results: [] } });
+  set({ D: { all: list, list: list.slice(0, ROUND), i: 0, back, was: { review, at }, results: [] } }); $('drillSay').dataset.key = '';
   set({ at: null, review: null, retry: null, premoves: [], sent: null, show: null, sel: null, promoAsk: null, arrows: [], marks: [], flipped: false });
   drillLoad();
 }

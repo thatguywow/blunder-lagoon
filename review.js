@@ -42,8 +42,8 @@ const BORDERS = [[2, 0.7], [5, 1.5], [10, 2.5], [20, 4]]; // and how near is nea
 const near = (x, border, by) => Math.abs(x - border) < by;
 const men = (fen) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
 
-// For each comment its number, and the last few comments up to it: they decide what the next one says.
-const NUMBER = new WeakMap(), SAID = new WeakMap(); let count = 0;
+// For each comment the last few up to it: they decide what the next one says.
+const SAID = new WeakMap();
 
 // game: { id, you, moves }, fens: position before each move and after the last, evals: per position.
 export class Grader {
@@ -54,11 +54,13 @@ export class Grader {
     const a = game.evals[i], b = game.evals[i + 1], m = game.moves[i];
     if (!m || !a || !b || a.fen !== fens[i] || b.fen !== fens[i + 1] || !a.lines.length) return null;
     const before = known !== undefined ? known : i ? this.grade(game, fens, i - 1) : null;
-    const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, a.duel?.move, before && NUMBER.get(before)].join('|');
+    // Of the move before only what matters here is part of the key. While a game is looked at from its end, every new
+    // rating changes a few after it, and not all up to the end.
+    const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, a.duel?.move, ...(before ? [before.loss, before.chance, ...SAID.get(before)] : [])].join('|');
     if (!this.cache.has(key)) {
-      if (this.cache.size > 2000) this.cache.clear();
+      if (this.cache.size > 2000) for (const old of [...this.cache.keys()].slice(0, 1000)) this.cache.delete(old);
       const g = this.work(game, fens, i, a, b, m, before);
-      this.cache.set(key, g); NUMBER.set(g, ++count); SAID.set(g, [...(before ? SAID.get(before) : []), g.text].slice(-6));
+      this.cache.set(key, g); SAID.set(g, [...(before ? SAID.get(before) : []), g.text].slice(-6));
     }
     return this.cache.get(key);
   }

@@ -29,12 +29,13 @@ const GRADE_MS = Number(process.env.GRADE_MS) || 500;
 // During a game both together take no longer than GRADE_MS.
 const live = { look: () => `movetime ${Math.round(GRADE_MS * 0.65)}`, again: () => `movetime ${Math.round(GRADE_MS * 0.35)}`, took() {} };
 // In a whole game it does the same amount of work for each position, so that the same game always gets the same ratings.
-// Every position adds its share of time to a purse and pays from it. A slow phone soon has nothing left there, and from
-// then on it stops at the time instead of finishing the work, so that nobody waits longer.
+// In a browser, which may be a slow phone, every position adds its share of time to a purse and pays from it. When that
+// is empty the search stops at the time instead of finishing the work, so that nobody waits longer.
+const LOOK = 115000, AGAIN = 140000, BROWSER = process.env.STOCKFISH === 'browser';
 function whole() {
   const share = Math.min(GRADE_MS, 270); let purse = share * 4.5;
-  const go = (nodes) => `nodes ${nodes} movetime ${Math.round(purse > share * 1.7 ? purse : share * 0.8)}`;
-  return { look: () => go(115000), again: () => go(140000), took(ms) { purse = Math.min(share * 7, purse + share - ms); } };
+  const go = (nodes) => `nodes ${nodes} movetime ${Math.round(BROWSER || GRADE_MS < 270 ? (purse > share * 1.7 ? purse : share * 0.8) : 3000)}`;
+  return { look: () => go(LOOK), again: () => go(AGAIN), took(ms) { purse = Math.min(share * 7, purse + share - ms); } };
 }
 const PACE_MS = Number(process.env.PACE_MS ?? 500); // least time before a reply, so the move can be seen
 const SAVE = path.join(DATA, 'current.json'), ARCHIVE = path.join(DATA, 'archive'), BIN = path.join(DATA, 'deleted');
@@ -219,7 +220,7 @@ async function fillEvals() {
   try {
     while (missing() >= 0 && !judge.off) {
       // A whole game goes to two engines with one thread each, which takes half the time. Each gets its half of the game.
-      const { game } = state, left = fens.map((_, p) => p).filter((p) => game.evals[p]?.fen !== fens[p]), many = left.length > 6, half = left[left.length >> 1];
+      const { game } = state, left = fens.map((_, p) => p).filter((p) => game.evals[p]?.fen !== fens[p]), many = left.length > 6 || !!game.guest, half = left[left.length >> 1];
       if (many && !second) { second = new Stockfish({ Threads: 1, Hash: 64 }); second.dead.catch(() => { second = null; }); }
       judge.options({ Threads: many ? 1 : 2 });
       if (many && second) { await Promise.all([judge.fresh(), second.fresh()]); await Promise.all([fill(judge, game, whole(), half), ...(second ? [fill(second, game, whole(), 0, half)] : [])]); }

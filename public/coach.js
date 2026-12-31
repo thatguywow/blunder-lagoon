@@ -2,7 +2,7 @@
 import { COACH } from './bots.js';
 import { portrait } from './faces.js';
 import { ICON } from './icons.js';
-import { $, ARROW, BAD, cap, icon, pct, verdict, weak } from './basics.js';
+import { $, ARROW, BAD, cap, icon, paint, pct, verdict, weak } from './basics.js';
 import { prefs } from './settings.js';
 import { S, live, phone, ply, preview, retry, review, rival, set, show, spoken, touch, turnAt } from './state.js';
 import { go, riding, takeBack } from './controls.js';
@@ -90,7 +90,7 @@ export function drawEngine() {
   const e = S.evals[ply()], box = $('engine'); box.hidden = !(prefs.engine || S.free) || review === 'summary' || riding || (!!retry && !retry.note?.ok) || (!!e && !e.top.length); // nothing to say after mate, and otherwise the lines would give the answer away
   if (box.hidden) return;
   const html = `<header><span>Stockfish 19</span><span>${e?.depth ? `depth ${e.depth}` : e ? '' : 'thinking'}</span></header>` + (e?.top || []).map((t) => `<p><b class="${whiteBetter(t) ? '' : 'b'}">${signed(t)}</b><span>${numberedLine(S.fens[ply()], t.line)}</span></p>`).join('');
-  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+  paint(box, html);
 }
 // "Nxf7+" read aloud as "knight takes f7, check".
 export function speakable(t) {
