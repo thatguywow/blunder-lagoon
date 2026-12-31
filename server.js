@@ -6,14 +6,19 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess, START, uci, whyNotPosition } from './chess.js';
-import { Stockfish, chooseMove } from './stockfish.js';
+import { Stockfish, chooseMove, findStockfish } from './stockfish.js';
 import { Grader, MARK, named, rate, summarise, winChance } from './review.js';
 import { clues, threats } from './commentary.js';
+import { met, recall } from './memory.js';
 import { ROUNDS, playOn, positionKey, spotsIn, tryOut } from './practice.js';
 import { BOTS, FROM_LEVEL, STARTS, bot } from './bots.js';
 import { bookMoves, course } from './lessons.js';
 import { readPgn } from './pgn.js';
 import { SiteError, chesscomGame, latest, lichessGame, lichessStudy, understand } from './sites.js';
+
+// Without Stockfish nothing works, so that is said first. --check only looks, for Play Chess.cmd.
+try { findStockfish(); } catch (e) { console.error(e.message); process.exit(1); }
+if (process.argv.includes('--check')) process.exit(0);
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8064;
@@ -87,8 +92,8 @@ function save() {
 }
 const numberIn = (game, all) => (ply) => { const f = all[ply].split(' '); return `${f[5]}${f[1] === 'w' ? '.' : '...'} ${game.moves[ply].san}`; }; // "5. d3" or "5... Nd4"
 const numbered = (ply) => numberIn(state.game, fens)(ply);
-const grader = new Grader(), grade = (i) => grader.grade(state.game, fens, i);
-const moveText = () => state.game.moves.map((m, i) => ((whiteAt(i) || !i) ? numbered(i) : m.san) + (MARK[grade(i)?.cls] || '')).join(' ');
+const grader = new Grader();
+const moveText = () => { const all = grader.all(state.game, fens); return state.game.moves.map((m, i) => ((whiteAt(i) || !i) ? numbered(i) : m.san) + (MARK[all[i]?.cls] || '')).join(' '); };
 // ---------- clock: starts after each side has moved once, and stands still while no page is open ----------
 function settle() { // books the time used so far
   const c = state.game.clock;
@@ -107,7 +112,7 @@ function archive() { // keeps the game for later review, and as PGN for other pr
   const { game } = state;
   if (!game.moves.length) return;
   const r = result(), name = (c) => (c === game.you ? 'You' : `${bot(game.bot).name} (bot)`), pgn = !game.guest && !game.free;
-  const sum = r && summarise(game, fens, game.moves.map((_, i) => grade(i)), r, numbered);
+  const sum = r && summarise(game, fens, grader.all(game, fens), r, numbered);
   const tags = [['Event', 'Training game'], ['Site', 'Home'], ['Date', game.id.slice(0, 10).replace(/-/g, '.')], ['Round', '-'],
     ['White', name('w')], ['Black', name('b')], ['Result', r ? r.score : '*']];
   fs.writeFileSync(path.join(ARCHIVE, game.id + '.json'), JSON.stringify({ ...game, result: r, accuracy: sum ? [sum.you.accuracy, sum.rival.accuracy] : null }));
@@ -164,15 +169,33 @@ async function fillEvals() {
 // ---------- checking past games in the background ----------
 // Practise needs games that Stockfish has gone through. This does the newest ones by itself, one
 // thread at low priority, and waits whenever the game on the board needs the engine.
-const about = new Map(); // file name: { at: when it was written, plays, needs, spots }
+const about = new Map(); // file name: { at: when it was written, plays, needs, spots, row, met }
 function lookAt(f) {
   let at; try { at = fs.statSync(path.join(ARCHIVE, f)).mtimeMs; } catch { return null; }
   const old = about.get(f); if (old?.at === at) return old;
   const g = readGame(f), plays = !g.free && g.moves.some((m) => m.by === 'you'), needs = plays && !(g.evals.length > g.moves.length && g.evals.every(Boolean));
   let spots = null; // worked out when practice is opened
-  const news = { f, at, id: g.id, plays, needs, get spots() { return spots ??= g.evals.some(Boolean) ? spotsIn(readGame(f)) : []; } };
+  // row is the game in the list of past games, met what its bot remembers of it.
+  const row = { id: g.id, you: g.you, bot: g.bot, guest: g.guest, free: g.free, played: g.played, moves: Math.ceil(g.moves.length / 2), result: g.result, accuracy: g.accuracy, clock: g.clock && { base: g.clock.base, inc: g.clock.inc }, opening: named(g).name, own: g.startFen !== START };
+  const seen = g.bot && g.bot !== 'coach' && !g.guest && !g.free && ['1-0', '0-1', '1/2-1/2'].includes(g.result?.score) ? { ...met(g), at } : null;
+  const news = { f, at, id: g.id, plays, needs, row, met: seen, get spots() { return spots ??= g.evals.some(Boolean) ? spotsIn(readGame(f)) : []; } };
   about.set(f, news); return news;
 }
+// What the bots remember, from the newest games. The game on the board is not a memory yet.
+const recent = () => archived().slice(0, 600).map(lookAt).filter(Boolean);
+function memories(except) {
+  const all = {}; for (const a of recent()) if (a.met && a.id !== except) (all[a.met.bot] ??= []).push(a.met);
+  for (const id in all) all[id] = recall(all[id]);
+  return all;
+}
+let pastFor = ['', null], warm = false; // reading many games takes a moment, so the page does not wait for it
+async function remember() {
+  const files = archived().slice(0, 600);
+  for (let i = 0; i < files.length; i++) { lookAt(files[i]); if (i % 15 === 14) await new Promise((ok) => setTimeout(ok, 5)); }
+  warm = true; push();
+}
+// undefined: not known yet. null: nothing to remember.
+const past = ({ id, bot: who, guest, free, idle }) => (!warm ? undefined : guest || free || idle || who === 'coach' ? null : (pastFor[0] === id ? pastFor : (pastFor = [id, memories(id)[who] || null]))[1]);
 // The newest games that count for practice. The one still being played does not.
 function window2() {
   const out = []; let left = 0;
@@ -211,7 +234,7 @@ async function checkGame({ f, id, at }) { // true when it was saved
   }
   if (!same()) return false;
   game.evals.length = all.length;
-  const judge2 = new Grader(), sum = r && summarise(game, all, moves.map((_, i) => judge2.grade(game, all, i)), r, numberIn(game, all));
+  const sum = r && summarise(game, all, new Grader().all(game, all), r, numberIn(game, all));
   fs.writeFileSync(file, JSON.stringify({ ...game, accuracy: sum ? [sum.you.accuracy, sum.rival.accuracy] : null }));
   return true;
 }
@@ -240,9 +263,9 @@ const pages = new Set();
 let threatFor = ['', []];
 function view() {
   settle();
-  const { game } = state, c = game.clock, now = fens.at(-1), r = result(), grades = game.moves.map((_, i) => grade(i));
+  const { game } = state, c = game.clock, now = fens.at(-1), r = result(), grades = grader.all(game, fens);
   return {
-    pos: state.pos, id: game.id, you: game.you, bot: game.bot, guest: game.guest || null, played: game.played || null, free: !!game.free, idle: !!game.idle, lesson: game.lesson || null, turn: side(), fens,
+    pos: state.pos, id: game.id, you: game.you, bot: game.bot, guest: game.guest || null, played: game.played || null, past: past(game), free: !!game.free, idle: !!game.idle, lesson: game.lesson || null, turn: side(), fens,
     moves: game.moves.map(({ san, uci: u, by }) => ({ san, uci: u, by })), grades,
     evals: fens.map((f, i) => { const e = game.evals[i]; return e?.fen === f ? { cp: e.cp, mate: e.mate, won: e.won, chance: winChance(e), depth: e.depth, top: e.lines.slice(0, 3).map((l) => ({ ...l, line: l.line.slice(0, 7) })) } : null; }),
     best: (({ evals: ev }, n) => (ev[n]?.fen === fens[n] && ev[n].lines[0]) || null)(game, fens.length - 1),
@@ -363,9 +386,10 @@ const actions = {
       if (id === state.game.id) { state.game = { ...blank('w', state.game.bot || 'mabel'), idle: true }; changed(true); }
       gone += shift(id, ARCHIVE, GAMES, BIN, BIN);
     }
+    pastFor = ['', null];
     return { gone };
   },
-  'player/undelete': ({ ids }) => { const back = idsOf(ids).reduce((n, id) => n + shift(id, BIN, BIN, ARCHIVE, GAMES), 0); checkGames(); return { back }; },
+  'player/undelete': ({ ids }) => { const back = idsOf(ids).reduce((n, id) => n + shift(id, BIN, BIN, ARCHIVE, GAMES), 0); pastFor = ['', null]; checkGames(); return { back }; },
   // A link to a game, or a player's latest games, from chess.com or Lichess. Returns PGN.
   'player/fetch': async ({ link, site, user, users }) => {
     const names = (Array.isArray(users) ? users : []).map(String).filter((u) => NICK.test(u)).slice(0, 4), what = link ? understand(link) : { kind: 'player', site, user: String(user) };
@@ -380,10 +404,7 @@ const actions = {
     } catch (e) { if (e instanceof SiteError) throw new Refused(e.message); throw e; }
   },
   'player/games': () => ({
-    games: archived().slice(0, 600).map((f) => {
-      const g = readGame(f);
-      return { id: g.id, you: g.you, bot: g.bot, guest: g.guest, free: g.free, played: g.played, moves: Math.ceil(g.moves.length / 2), result: g.result, accuracy: g.accuracy, clock: g.clock && { base: g.clock.base, inc: g.clock.inc }, opening: named(g).name, own: g.startFen !== START };
-    }),
+    games: recent().map((a) => a.row), past: memories(),
   }),
   // Positions from the player's own games where they went wrong, newest first.
   'player/practice': () => {
@@ -485,8 +506,8 @@ async function body(req, most) {
   try { return (s && JSON.parse(s)) || {}; } catch { throw new Refused('Bad JSON.'); }
 }
 const JS = 'text/javascript', PAGES = { '/': ['public/index.html', 'text/html'], '/style.css': ['public/style.css', 'text/css'] };
-for (const f of ['board', 'faces', 'chat', 'icons', 'pieces']) PAGES[`/${f}.js`] = [`public/${f}.js`, JS];
-for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-more', 'pgn', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
+for (const f of fs.readdirSync(path.join(ROOT, 'public'))) if (f.endsWith('.js')) PAGES[`/${f}`] = [`public/${f}`, JS];
+for (const f of ['bots', 'chess', 'commentary', 'lessons', 'lessons-more', 'pgn', 'reasons', 'sight', 'sites']) PAGES[`/${f}.js`] = [`${f}.js`, JS]; // shared with the server
 const server = http.createServer(async (req, res) => {
   try {
     // Only this computer, and only our own page: other sites cannot drive the board.
@@ -518,7 +539,7 @@ setInterval(push, 30000).unref();
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Chess board: http://localhost:${PORT}`);
   if (process.argv.includes('--open')) openPage();
-  fillEvals(); rivalTurn(); checkGames();
+  fillEvals(); rivalTurn(); checkGames(); remember();
 });
 function openPage() { spawn('cmd', ['/c', 'start', '', `http://localhost:${PORT}`], { windowsHide: true }).on('error', () => {}); }
 server.on('error', (e) => { // most likely the board is already running: just show it

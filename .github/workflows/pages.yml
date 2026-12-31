@@ -21,8 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # The other two test files need the desktop Stockfish.
-      - run: node --test test/chat.test.js test/chess.test.js test/commentary.test.js test/lessons.test.js test/pgn.test.js test/practice.test.js test/review.test.js test/sites.test.js test/web.test.js
+      # The integration tests need the desktop Stockfish. They run on pull requests (tests.yml).
+      - run: npm test
+      - run: npm run test:web
       - run: node tools/build-web.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

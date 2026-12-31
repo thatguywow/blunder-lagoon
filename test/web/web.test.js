@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import files from '../web/node/fs.js';
-import paths from '../web/node/path.js';
+import files from '../../web/node/fs.js';
+import paths from '../../web/node/path.js';
 
-const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+const at = (p) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 
 test('the website builds with only relative imports of files that are there', () => {
   execFileSync(process.execPath, [at('tools/build-web.js')]);

@@ -4,6 +4,7 @@
 import { START, Chess, from, to, isCapture } from './chess.js';
 import { comment, facts, isSacrifice } from './commentary.js';
 import { opening } from './openings.js';
+import { bot } from './bots.js';
 
 export const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 export const MARK = { brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', miss: '?', blunder: '??' };
@@ -21,17 +22,23 @@ export function rate(loss) {
 export const named = (game, n = game.moves.length) => ((game.startFen || START) === START ? opening(game.moves.slice(0, n).map((x) => x.san)) : { ply: 0, name: '' });
 const men = (fen) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
 
+// For each comment its number, and the last few comments up to it: they decide what the next one says.
+const NUMBER = new WeakMap(), SAID = new WeakMap(); let count = 0;
+
 // game: { id, you, moves }, fens: position before each move and after the last, evals: per position.
 export class Grader {
   cache = new Map();
-  grade(game, fens, i) {
+  // Every move of a game in order, so that each finds the one before it without going back to the start.
+  all(game, fens) { const out = []; game.moves.forEach((_, i) => out.push(this.grade(game, fens, i, i ? out[i - 1] : null))); return out; }
+  grade(game, fens, i, known) {
     const a = game.evals[i], b = game.evals[i + 1], m = game.moves[i];
     if (!m || !a || !b || a.fen !== fens[i] || b.fen !== fens[i + 1] || !a.lines.length) return null;
-    const before = i ? this.grade(game, fens, i - 1) : null;
-    const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, before?.cls].join('|');
+    const before = known !== undefined ? known : i ? this.grade(game, fens, i - 1) : null;
+    const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, before && NUMBER.get(before)].join('|');
     if (!this.cache.has(key)) {
       if (this.cache.size > 2000) this.cache.clear();
-      this.cache.set(key, this.work(game, fens, i, a, b, m, before));
+      const g = this.work(game, fens, i, a, b, m, before);
+      this.cache.set(key, g); NUMBER.set(g, ++count); SAID.set(g, [...(before ? SAID.get(before) : []), g.text].slice(-6));
     }
     return this.cache.get(key);
   }
@@ -53,6 +60,7 @@ export class Grader {
     // The opponent slipped and the chance was not used, but nothing was lost compared with before.
     else if (loss >= 10 && before?.loss >= 10 && chanceAfter >= 100 - before.chance - 5) cls = 'miss';
     const words = comment({ fen: fens[i], move: m.uci, prev, cls, before: a, after: b, chanceBefore, chanceAfter,
+      name: game.free ? '' : game.guest ? game.guest.name : game.bot ? bot(game.bot).name : '', said: before ? SAID.get(before) : [],
       you: game.free ? (white ? 0 : 1) : game.you === 'w' ? 0 : 1, opening: i < book.ply && name(i + 1) !== name(i) ? name(i + 1) : '' });
     return { cls, loss, chance: chanceBefore, ...words, best: { uci: top.uci, san: top.line[0], line: top.line } };
   }
