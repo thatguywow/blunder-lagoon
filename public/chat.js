@@ -3,7 +3,7 @@
 // name. Lines only claim what the event proves.
 export const LINES = {
   sweet: {
-    forked: ['Oh! That horse is looking at two of mine.', 'Two at once? That is a lot of horse.'], forkedAgain: ['That horse again! I knew it.', 'I remember that jump from last time.'], same: ['The {p}! We had that one last time too.'],
+    forked: ['Oh! That horse is looking at two of mine.', 'Two at once? That is a lot of horse.'], forkedAgain: ['That horse again! I knew it.', 'I remember that kind of jump.'], same: ['The {p}! We had that one last time too.'],
     oops: ['Ooh, are you sure about that one?', 'Oh dear. It happens to everybody.', 'Hmm, I think that one had a hole in it.', 'Careful, sweetheart!'],
     nice: ['Oh, that is a lovely move!', 'Very clever!', 'I wish I had seen that coming.', 'You are good at this!'],
     took: ['I took your {p}. Sorry!', 'Your {p} looked lonely, so I took it in.', 'Oh! A {p}, for me?'],
@@ -101,9 +101,11 @@ export const LINES = {
 };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
 
+// What a bot has its own words for during a game. Its other lines are for the greeting: 'lost' there is a lost game, here a lost piece.
+const OWN = ['hello', 'win', 'lose', 'draw', 'ahead', 'behind'];
 // Picks a line that was not used lately.
 export function line(bot, kind, { p = '', used = [], random = Math.random } = {}) {
-  const all = kind.startsWith('sig ') ? bot.sig[kind.slice(4)] : bot[kind] || LINES[bot.mood][kind], fresh = all.filter((l) => !used.includes(l)), from = fresh.length ? fresh : all;
+  const all = kind.startsWith('sig ') ? bot.sig[kind.slice(4)] : (OWN.includes(kind) && bot[kind]) || LINES[bot.mood][kind], fresh = all.filter((l) => !used.includes(l)), from = fresh.length ? fresh : all;
   const pick = from[Math.floor(random() * from.length)];
   used.push(pick); if (used.length > 14) used.shift();
   const text = pick.replaceAll('{p}', p);

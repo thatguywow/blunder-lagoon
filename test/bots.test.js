@@ -5,7 +5,7 @@ import { BOTS, COACH, levelFrom } from '../bots.js';
 import { GIFTS } from '../public/gifts.js';
 import { liking, remembered, temper } from '../style.js';
 import { met, recall } from '../memory.js';
-import { greeting, moment } from '../public/chat.js';
+import { greeting, line, moment } from '../public/chat.js';
 import { combination } from '../tools/measure.js';
 
 const at = (moves, fen = START) => { const g = new Chess(fen); for (const m of moves.split(' ').filter(Boolean)) { const x = g.parse(m); assert.ok(x, `${m} in ${moves}`); g.make(x); } return g; };
@@ -68,6 +68,10 @@ test('games become one memory: score, streak, forks', () => {
   const r = recall([g('you', 1, 1e6), g('you'), g('bot', 1), g('draw')], 1e6 + 1000); assert.deepEqual([r.games, r.won, r.lost, r.drawn, r.run, r.forks, r.fresh], [4, 2, 1, 1, 2, 2, true]);
   assert.equal(recall([g('bot'), g('bot'), g('you')], 9e9).run, -2); assert.equal(recall([g('draw'), g('you')]).run, 0); assert.equal(recall([g('bot')], 9e9).fresh, false);
   assert.equal(r.prize, true); assert.equal(recall([g('bot'), g('draw')]).prize, false); assert.equal(recall([g('you', 0, 0, false)]).prize, false); // won from an endgame start: no keepsake
+});
+test('words about a lost piece are not words about a lost game', () => {
+  const kinds = ['oops', 'nice', 'took', 'lost', 'check', 'checked', 'castle', 'ahead', 'behind', 'fill', 'slip', 'undo', 'hurry', 'luck', 'praise', 'nervous', 'gg', 'up', 'down', 'even', 'forked', 'forkedAgain', 'same'];
+  for (const b of [...BOTS, COACH]) { const past = ['back', 'won', 'lost', 'streak', 'mine', 'forks', 'mate'].flatMap((k) => b[k] || []); for (const k of kinds) for (const r of [0, .5, .99]) { const t = line(b, k, { p: 'rook', random: () => r }); assert.ok(t && !past.includes(t) && !/[{}]|undefined/.test(t), `${b.name} ${k}: ${t}`); } }
 });
 test('a favourite move and a fork get their own words', () => {
   const game = (sans, grades, past = null, opening = '') => { const g = new Chess(START), fens = [g.fen()], moves = []; for (const s of sans.split(' ')) { const m = g.parse(s); assert.ok(m, s); moves.push({ san: s, uci: uci(m), by: g.turn ? 'rival' : 'you' }); g.make(m); fens.push(g.fen()); } return { you: 'w', fens, moves, grades, evals: [], past, opening }; };

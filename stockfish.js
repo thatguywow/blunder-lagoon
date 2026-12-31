@@ -73,8 +73,8 @@ export class Stockfish {
 // against other engines, so it plays much stronger than a person with that rating. These opponents
 // err like people do instead: mostly they look only two moves deep and overlook what comes after,
 // and with the chance `stray` they play something loose. That is rarer when a piece can simply be
-// taken: beginners see that four times out of five (tools/human.json). What they know by heart and what they like
-// (style.js) decides between moves that look about as good to them.
+// taken: beginners see that four times out of five (tools/human.json). What they know by heart and
+// what they like (style.js) decides between moves that look about as good to them.
 const LOOSE = { depth: 6, spread: 300, max: 800 }, GLANCE = { depth: 2, spread: 30, max: 90 };
 export async function chooseMove(sf, fen, moves, play, random = Math.random) {
   const g = new Chess(fen), sans = [], known = play.lines && fen === START && moves.length < 24; let last = 0, us = moves.length % 2 ? g.turn ^ 1 : g.turn, before = 0;
