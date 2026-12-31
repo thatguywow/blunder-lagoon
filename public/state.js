@@ -38,6 +38,9 @@ function startFen() {
 export const xy = (sq) => { const f = FILES.indexOf(sq[0]), r = sq[1] - 1; return isBlack() ? [7 - f, r] : [f, 7 - r]; };
 export const live = () => at === null;
 export const ply = () => (at === null ? S.fens.length - 1 : at);
+// How far the player has got. "Show best" and trying again put the board back to before the move they are about,
+// so from there the next move is the one after it, not the same move once more.
+export const reached = () => (show?.best ? show.of + 1 : retry ? retry.i + 1 : ply());
 export const turnAt = () => S.fens[ply()].split(' ')[1];
 export const myTurn = () => !S.result && (S.free || S.turn === S.you) && !sent;
 export const mine = (p) => !!p && (p < 'a' ? 'w' : 'b') === (S.free ? turnAt() : S.you);

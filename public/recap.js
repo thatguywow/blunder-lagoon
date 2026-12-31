@@ -2,7 +2,7 @@
 import { portrait } from './faces.js';
 import { $, CLASS, FAULTY, cap, icon, pct, weak } from './basics.js';
 import { prefs } from './settings.js';
-import { S, ply, retry, review, rival, screen, set, show } from './state.js';
+import { S, ply, reached, retry, review, rival, screen, set, show } from './state.js';
 import { sound } from './sound.js';
 import { call } from './actions.js';
 import { showBest } from './coach.js';
@@ -12,7 +12,7 @@ import { draw } from './screens.js';
 
 const wrongMoves = () => S.moves.map((m, i) => i).filter((i) => S.moves[i].by === 'you' && weak(S.grades[i]));
 export function startWalk() { set({ review: 'walk' }); go(0); }
-export const nextKey = () => S.summary?.key.find((x) => x >= ply());
+export const nextKey = () => S.summary?.key.find((x) => x >= reached());
 export const toSummary = () => { go(1e9); set({ review: 'summary' }); draw(); };
 export function endReview() { set({ review: null, retry: null }); go(1e9); }
 export async function practise(i) { // put the board back to before a mistake and let the player find better
@@ -31,7 +31,7 @@ export async function attempt(m) {
 }
 export function retryWords() {
   const { i, note, move } = retry, g = S.grades[i], rest = wrongMoves().filter((x) => x > i);
-  const leave = ['Stop', () => { set({ retry: null }); draw(); }], next = rest.length ? ['Next mistake', () => practise(rest[0]), true] : ['Back to summary', () => { set({ retry: null }); go(1e9); set({ review: 'summary' }); draw(); }, true];
+  const leave = ['Stop', () => go(i + 1)], next = rest.length ? ['Next mistake', () => practise(rest[0]), true] : ['Back to summary', () => { set({ retry: null }); go(1e9); set({ review: 'summary' }); draw(); }, true];
   if (!move) return { head: 'Find a better move', text: [show?.text || `You played ${S.moves[i].san} here. ${g?.text || ''}`], buttons: [['Show best', () => { set({ retry: null }); showBest(i); }], leave] };
   if (!note) return { head: 'Checking your move', text: [] };
   if (note.ok) return { cls: note.best ? 'best' : note.cls, head: note.best ? `${note.san} is the best move` : `${note.san} works`, text: [note.best ? 'You found it.' : `Good enough. The engine liked ${g.best.san} a little more.`], buttons: [next, leave] };

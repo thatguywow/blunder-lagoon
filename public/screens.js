@@ -5,7 +5,7 @@ import { ICON } from './icons.js';
 import { lesson as lessonOf } from './lessons.js';
 import { $, BAD, CLASS, FAULTY, boardEl, icon, pct } from './basics.js';
 import { keep, prefs } from './settings.js';
-import { D, L, MENU, S, drag, drawnPly, from, live, myTurn, overFor, phone, ply, preview, review, rival, screen, set, shown, waiting } from './state.js';
+import { D, L, MENU, S, drag, drawnPly, from, live, myTurn, overFor, phone, ply, preview, reached, review, rival, screen, set, shown, waiting } from './state.js';
 import { drawCoach, drawEngine, reasonText } from './coach.js';
 import { ACTS, riding } from './controls.js';
 import { drawBoard, drawClocks, drawPromo, drawSides, myFace } from './drawing.js';
@@ -39,7 +39,7 @@ function drawMoves() {
   }
   // The coach's words above take room from the list: the newest move stays in sight, unless the player scrolled away from it.
   if (live() && !phone.matches && (box.scrollTop === movesTop || box.scrollTop + box.clientHeight >= box.scrollHeight - 1)) { box.scrollTop = box.scrollHeight; movesTop = box.scrollTop; }
-  $('first').disabled = $('prev').disabled = ply() === 0; $('next').disabled = $('end').disabled = live();
+  $('first').disabled = $('prev').disabled = ply() === 0; $('next').disabled = $('end').disabled = live() && reached() === ply();
 }
 export function draw() {
   if (!S) return;
@@ -72,7 +72,7 @@ function drawTitle() {
 }
 // The big buttons under the moves depend on what can be done now.
 function drawActs() {
-  const small = phone.matches, last = ply() >= S.moves.length;
+  const small = phone.matches, last = reached() >= S.moves.length;
   const list = review === 'walk' ? [['walkKey', 'star', 'Next key move'], last ? ['walkEnd', 'check', 'Finish', true] : ['walkNext', 'next', 'Next', true]]
     : review ? [S.summary && S.moves.some((m, i) => m.by === 'you' && FAULTY.includes(S.grades[i]?.cls)) ? ['fix', 'target', innerWidth <= 1000 ? 'My mistakes' : 'Practise mistakes'] : ['new', 'play', 'New game'], ['walk', 'next', 'Start review', true]]
     : S.free ? [['back', 'undo', 'Take back'], ['more', 'search', 'New position']]

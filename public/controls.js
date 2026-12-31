@@ -3,7 +3,7 @@ import { START } from './chess.js';
 import { ICON } from './icons.js';
 import { $, ARROW, NAME, el, rest } from './basics.js';
 import { opt, prefs } from './settings.js';
-import { D, G, L, MENU, S, flipped, from, grid, hintStep, phone, ply, review, rival, running, screen, set } from './state.js';
+import { D, G, L, MENU, S, flipped, from, grid, hintStep, phone, ply, reached, review, rival, running, screen, set } from './state.js';
 import { moveSound } from './sound.js';
 import { clearPremoves, send } from './actions.js';
 import { numberedLine } from './coach.js';
@@ -15,16 +15,16 @@ import { draw, open, setPref } from './screens.js';
 
 export let ride = 0, riding = false; // hop: a jump, not a move; ride: moves played by themselves on the way to a key move
 export function go(n) {
-  const was = ply(); ride++; riding = false; set({ at: n >= S.fens.length - 1 ? null : Math.max(0, n) });
+  const was = ply(), had = reached(); ride++; riding = false; set({ at: n >= S.fens.length - 1 ? null : Math.max(0, n) });
   set({ sel: null, show: null, promoAsk: null, retry: null, arrows: [], marks: [] });
   if (review === 'summary') set({ review: 'walk' });
   if (n < S.fens.length - 1) set({ overFor: '' });
-  if (ply() === was + 1) moveSound(S.moves[was].san);
+  if (ply() === had + 1) moveSound(S.moves[had].san);
   set({ hop: Math.abs(ply() - was) > 2 }); draw(); set({ hop: false });
 }
 // Plays the moves up to a later one at a brisk pace, so the board never jumps. From far away it skips ahead first.
 async function rideTo(n) {
-  const far = n - ply(); if (far < 2 || prefs.speed === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return go(n);
+  const far = n - reached(); if (far < 2 || prefs.speed === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return go(n);
   go(far > 12 ? n - 6 : ply()); const mine = ride; riding = true; $('main').dataset.riding = '';
   const left = n - ply(), pace = left > 7 ? 130 : 190;
   if (far > 12) await rest(420);
@@ -34,7 +34,7 @@ async function rideTo(n) {
 }
 export const takeBack = () => { set({ at: null, review: null, retry: null, premoves: [], sent: null, show: null }); send('takeback'); };
 $('moves').onclick = (e) => { const p = e.target.closest('button')?.dataset.ply; if (p) go(+p); };
-$('first').onclick = () => go(0); $('prev').onclick = () => go(ply() - 1); $('next').onclick = () => go(ply() + 1); $('end').onclick = () => go(1e9);
+$('first').onclick = () => go(0); $('prev').onclick = () => go(reached() - 1); $('next').onclick = () => go(reached() + 1); $('end').onclick = () => go(1e9);
 $('flip').onclick = () => { set({ flipped: !flipped }); draw(); };
 function hint() {
   const b = S.best; if (!b) return;
@@ -50,7 +50,7 @@ export async function startGame(who, colour, more) {
 }
 export const ACTS = {
   resign: () => $('resignDlg').showModal(), back: () => takeBack(), hint,
-  walk: () => startWalk(), walkNext: () => go(ply() + 1), walkKey: () => { const k = nextKey(); if (k !== undefined) rideTo(k + 1); }, walkEnd: () => toSummary(), fix: () => drillGame(),
+  walk: () => startWalk(), walkNext: () => go(reached() + 1), walkKey: () => { const k = nextKey(); if (k !== undefined) rideTo(k + 1); }, walkEnd: () => toSummary(), fix: () => drillGame(),
   new: () => open('bots'), toReview: () => { set({ overFor: '', review: 'summary' }); draw(); },
   more: () => { if (review) endReview(); open('games'); },
   rematch: () => startGame(S.bot, S.you === 'w' ? 'b' : 'w', { time: S.clock && { base: S.clock.base, inc: S.clock.inc }, lesson: S.lesson }),
@@ -64,7 +64,7 @@ addEventListener('keydown', (e) => {
   if (!S || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape' && MENU.includes(screen) && from) return open(from);
   if (screen !== 'game') return;
-  const k = { ArrowLeft: () => go(ply() - 1), ArrowRight: () => go(ply() + 1), ' ': () => (review === 'walk' && ply() < S.moves.length ? go(ply() + 1) : null), ArrowUp: () => go(0), ArrowDown: () => go(1e9),
+  const k = { ArrowLeft: () => go(reached() - 1), ArrowRight: () => go(reached() + 1), ' ': () => (review === 'walk' && reached() < S.moves.length ? go(reached() + 1) : null), ArrowUp: () => go(0), ArrowDown: () => go(1e9),
     Escape: () => { set({ promoAsk: null, sel: null, show: null }); if (!clearPremoves()) draw(); }, f: () => $('flip').click(), h: () => $('hint')?.disabled === false && hint() }[e.key];
   if (e.key === ' ' && e.target.closest('button')) return;
   if (k && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); k(); }
