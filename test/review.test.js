@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess, START, uci } from '../chess.js';
-import { Grader, summarise, rate, phases } from '../review.js';
+import { Grader, even, summarise, rate, phases } from '../review.js';
 
 // Builds a game whose evaluations are given by hand: cps[i] is the score before move i, bests[i] the engine's choices.
 function make(sans, cps, bests = {}, you = 'w', start = START) {
@@ -32,8 +32,27 @@ test('book: what the tables know and does not cost much', () => {
 });
 test('best, excellent, good, inaccuracy, mistake and blunder follow the winning chance that is lost', () => {
   assert.equal(one('d4', 30, 30, { d4: 30, e4: 20 }), 'best');
-  for (const [after, want] of [[25, 'excellent'], [0, 'good'], [-40, 'inaccuracy'], [-100, 'mistake'], [-300, 'blunder']]) assert.equal(one('d4', 30, after, { e4: 30 }), want, String(after));
+  for (const [after, want] of [[20, 'excellent'], [0, 'good'], [-40, 'inaccuracy'], [-100, 'mistake'], [-300, 'blunder']]) assert.equal(one('d4', 30, after, { e4: 30 }), want, String(after));
   assert.equal(one('d4', 1500, 900, { e4: 1500 }), 'good'); // still won, so little is lost
+});
+test('a move as good as the best one counts as best', () => {
+  assert.equal(one('d4', 30, 26, { e4: 30 }), 'best'); assert.equal(one('d4', 30, 24, { e4: 30 }), 'excellent');
+  assert.equal(one('d4', 600, 586, { e4: 600 }), 'best'); // a sixth of a pawn means less when a rook is up
+  assert.equal(one('d4', 1500, 1480, { e4: 1500 }), 'best'); assert.equal(one('d4', 1500, 1400, { e4: 1500 }), 'excellent'); // still as won, but not as good
+  // Checkmate: as short is as good. After a move of the winning side one move less is left, after one of the losing side as many.
+  for (const [best, then, white, want] of [[4, 3, true, true], [4, 4, true, false], [4, 2, true, true], [-4, -3, false, true], [-4, -5, false, false], [-3, -3, true, true], [-3, -2, true, false]]) assert.equal(even({ mate: best }, { mate: then }, white, 0), want, `${best} ${then}`);
+  assert.equal(even({ mate: 4 }, { mate: 4 }, true, 0, true), true); assert.equal(even({ mate: 4 }, { mate: 5 }, true, 0, true), false); // both seen from the same position
+  assert.equal(even({ mate: 9 }, { cp: 9000 }, true, 0), false);
+});
+test('a rating that hangs on a hair is decided by comparing the two moves in one search', () => {
+  const close = (san, before, after, others, duel) => { const r = make([...ODD, san], [30, 30, 30, 30, before, after], { 4: Object.entries(others) }), a = r.game.evals[4], gr = new Grader(); if (duel) a.duel = { move: r.game.moves[4].uci, top: { cp: duel[0] }, other: { cp: duel[1] } }; return [gr.close(r.game, r.fens, 4), gr.grade(r.game, r.fens, 4).cls]; };
+  assert.deepEqual(close('d4', 30, -23, { e4: 30 }), [['e2e4', 'd2d4'], 'good']); // 4.9 lost, and 5 is the border
+  assert.deepEqual(close('d4', 30, -23, { e4: 30 }, [30, -40]), [null, 'inaccuracy']); assert.deepEqual(close('d4', 30, -40, { e4: 30 }, [30, 10]), [null, 'excellent']);
+  assert.deepEqual(close('d4', 30, -40, { e4: 30 }, [20, 35]), [null, 'best']); // the move played turned out to be the better one
+  assert.deepEqual(close('d4', 30, -3, { e4: 30 }), [null, 'good']); assert.deepEqual(close('d4', 30, -130, { e4: 30 }), [null, 'mistake']); // nothing near
+  assert.deepEqual(close('d4', 30, 30, { d4: 30, e4: -75 }), [null, 'best']); // the best move needs no comparison
+  // A comparison for a move that was taken back says nothing about another one.
+  const r = make([...ODD, 'd4'], [30, 30, 30, 30, 30, -10], { 4: [['e4', 30]] }); r.game.evals[4].duel = { move: 'b2b3', top: { cp: 30 }, other: { cp: -900 } }; assert.equal(cls(r).at(-1), 'good');
 });
 test('great: the one move that wins or holds', () => {
   assert.equal(one('d4', 30, 30, { d4: 30, b3: -300 }), 'great'); assert.equal(one('d4', 400, 400, { d4: 400, b3: 20 }), 'great');

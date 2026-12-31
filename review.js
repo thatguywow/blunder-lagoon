@@ -17,6 +17,16 @@ export function winChance(e) { // White's winning chance in percent
 // A short checkmate was there for the taking and is gone, although the game is still won.
 export const mateFor = (e, white) => (e.mate && e.mate > 0 === white ? Math.abs(e.mate) : 0);
 export const missedMate = (a, b, white) => mateFor(a, white) > 0 && mateFor(a, white) <= 3 && !b.won && !mateFor(b, white) && (white ? winChance(b) : 100 - winChance(b)) >= 60;
+// Whether a move is as good as the best one: less than half a point behind, which cannot be told apart. In a won game
+// that alone says little, because there even a rook less costs nothing, so the score has to be about the same too, and
+// a checkmate as short. best is the position before the move, then the one after it (or, when alike, the position
+// before it again, with this move).
+const EVEN = 0.5, CLOSE = 30;
+export function even(best, then, white, loss, alike = false) {
+  if (loss >= EVEN) return false;
+  if (best.mate === undefined || then.mate === undefined) return best.mate === then.mate && Math.abs(best.cp - then.cp) <= CLOSE;
+  return best.mate > 0 === white ? Math.abs(then.mate) + !alike <= Math.abs(best.mate) : Math.abs(then.mate) >= Math.abs(best.mate);
+}
 export function rate(loss) {
   return loss < 2 ? 'excellent' : loss < 5 ? 'good' : loss < 10 ? 'inaccuracy' : loss < 20 ? 'mistake' : 'blunder';
 }
@@ -26,6 +36,10 @@ const theory = (game) => ((game.startFen || START) === START ? openings(game.mov
 export const named = (game) => theory(game).at(-1)?.name || '';
 // After which move the opening got which name: [[1, "King's Pawn Game"], [4, 'Ruy Lopez'], ...].
 export const namesOf = (game) => theory(game).map((x, i) => [i + 1, x.name]).filter(([, n], i, all) => n && n !== all[i - 1]?.[1]);
+// Every search errs a little, more so when much is at stake. Near a border between two ratings that decides which one
+// it is. Then the two moves in question are looked at once more, side by side in one search (duel, see server.js).
+const BORDERS = [[2, 0.7], [5, 1.5], [10, 2.5], [20, 4]]; // and how near is near
+const near = (x, border, by) => Math.abs(x - border) < by;
 const men = (fen) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
 
 // For each comment its number, and the last few comments up to it: they decide what the next one says.
@@ -40,7 +54,7 @@ export class Grader {
     const a = game.evals[i], b = game.evals[i + 1], m = game.moves[i];
     if (!m || !a || !b || a.fen !== fens[i] || b.fen !== fens[i + 1] || !a.lines.length) return null;
     const before = known !== undefined ? known : i ? this.grade(game, fens, i - 1) : null;
-    const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, before && NUMBER.get(before)].join('|');
+    const key = [game.id, game.you, i, a.fen, m.uci, a.depth, b.depth, a.duel?.move, before && NUMBER.get(before)].join('|');
     if (!this.cache.has(key)) {
       if (this.cache.size > 2000) this.cache.clear();
       const g = this.work(game, fens, i, a, b, m, before);
@@ -48,18 +62,25 @@ export class Grader {
     }
     return this.cache.get(key);
   }
-  work(game, fens, i, a, b, m, before) {
-    const white = fens[i].split(' ')[1] === 'w', own = (e) => (white ? winChance(e) : 100 - winChance(e));
+  // Which two moves have to be compared again before the rating of move i is certain, or null.
+  close(game, fens, i) {
+    const a = game.evals[i], b = game.evals[i + 1], m = game.moves[i];
+    return !m || a?.fen !== fens[i] || b?.fen !== fens[i + 1] || a.duel?.move === m.uci || !a.lines.length ? null : this.weigh(game, fens, i, a, b, m, i ? this.grade(game, fens, i - 1) : null).close;
+  }
+  // The rating alone. a.duel is { move, top, other }: what the best move and the move played are worth, seen in one search.
+  weigh(game, fens, i, a, b, m, before) {
+    const white = fens[i].split(' ')[1] === 'w', own = (e) => (white ? winChance(e) : 100 - winChance(e)), duel = a.duel?.move === m.uci ? a.duel : null;
     const top = a.lines[0], isTop = top.uci === m.uci, mates = !!b.won;
     const prev = i && men(fens[i - 1]) !== men(fens[i]) ? game.moves[i - 1].uci : undefined; // only if it captured
-    const chanceBefore = own(a), chanceAfter = isTop ? Math.max(own(b), chanceBefore) : own(b);
+    const chanceBefore = own(duel ? duel.top : a), chanceAfter = isTop ? Math.max(own(b), chanceBefore) : own(duel ? duel.other : b);
     const loss = isTop || mates ? 0 : Math.max(0, chanceBefore - chanceAfter);
     const g = new Chess(fens[i]), move = g.parse(m.uci), book = theory(game), here = book[i];
     const other = a.lines.find((l) => l.uci !== top.uci), second = other ? own(other) : 0, without = isTop ? second : chanceBefore, recapture = prev && isCapture(move) && prev.slice(2, 4) === m.uci.slice(2, 4);
-    let cls = isTop || mates ? 'best' : rate(loss);
+    const known = here?.known ? (here.taught ? 10 : 5) : 0; // what a known opening move may cost. A doubtful one is told as what it is
+    let cls = isTop || mates || even(duel ? duel.top : a, duel ? duel.other : b, white, loss, !!duel) ? 'best' : rate(loss), close = null;
     if (mates) cls = 'best';
     else if (a.lines.length === 1 && g.moves().length === 1) cls = 'forced';
-    else if (here?.known && loss < (here.taught ? 10 : 5)) cls = 'book'; // a doubtful opening move is told as what it is
+    else if (known && loss < known) cls = 'book';
     // A piece is given up, it is the best move or nearly, the position is not bad after it and was not as good as won without it.
     else if (loss < 2 && chanceAfter >= 45 && (without < 93 || (without < 97 && chanceAfter - without >= 3)) && isSacrifice(fens[i], m.uci)) cls = 'brilliant';
     // The one move that wins or holds the game. With any other the player would not be clearly better any more. Taking something back or for free is not hard to find.
@@ -67,9 +88,14 @@ export class Grader {
       && !facts(g, move, 0).some((x) => x.kind === 'win' || x.kind === 'take')) cls = 'great';
     // The opponent went wrong and gave a winning chance. It is gone now, but nothing else was lost.
     else if (missedMate(a, b, white) || (loss >= 10 && before?.loss >= 10 && chanceBefore >= 65 && chanceAfter < 75 && chanceAfter >= Math.max(35, 95 - before.chance))) cls = 'miss';
+    if (!mates && !isTop && BORDERS.some(([x, by]) => x >= known && near(loss, x, by))) close = [top.uci, m.uci];
+    return { cls, loss, chanceBefore, chanceAfter, close, top, prev, here, last: book[i - 1]?.name || '', white };
+  }
+  work(game, fens, i, a, b, m, before) {
+    const { cls, loss, chanceBefore, chanceAfter, top, prev, here, last, white } = this.weigh(game, fens, i, a, b, m, before);
     const words = comment({ fen: fens[i], move: m.uci, prev, cls, before: a, after: b, chanceBefore, chanceAfter,
       name: game.free ? '' : game.guest ? game.guest.name : game.bot ? bot(game.bot).name : '', said: before ? SAID.get(before) : [],
-      you: game.free ? (white ? 0 : 1) : game.you === 'w' ? 0 : 1, opening: here && here.name !== (book[i - 1]?.name || '') ? here.name : '' });
+      you: game.free ? (white ? 0 : 1) : game.you === 'w' ? 0 : 1, opening: here && here.name !== last ? here.name : '' });
     return { cls, loss, chance: chanceBefore, ...words, best: { uci: top.uci, san: top.line[0], line: top.line } };
   }
 }

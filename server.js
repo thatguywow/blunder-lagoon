@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess, START, uci, whyNotPosition } from './chess.js';
 import { Stockfish, chooseMove, findStockfish } from './stockfish.js';
-import { Grader, MARK, named, namesOf, rate, summarise, winChance, missedMate } from './review.js';
+import { Grader, MARK, named, namesOf, summarise, winChance } from './review.js';
 import { clues, threats } from './commentary.js';
 import { met, recall } from './memory.js';
 import { ROUNDS, playOn, positionKey, spotsIn, tryOut } from './practice.js';
@@ -25,6 +25,17 @@ const PORT = Number(process.env.PORT) || 8064;
 const DATA = process.env.CHESS_DATA || path.join(ROOT, 'data');
 const GAMES = process.env.CHESS_DATA ? path.join(DATA, 'games') : path.join(ROOT, 'games');
 const GRADE_MS = Number(process.env.GRADE_MS) || 500;
+// How long Stockfish looks at a position (look), and once more at a move whose rating hangs on a hair (again).
+// During a game both together take no longer than GRADE_MS.
+const live = { look: () => `movetime ${Math.round(GRADE_MS * 0.65)}`, again: () => `movetime ${Math.round(GRADE_MS * 0.35)}`, took() {} };
+// In a whole game it does the same amount of work for each position, so that the same game always gets the same ratings.
+// Every position adds its share of time to a purse and pays from it. A slow phone soon has nothing left there, and from
+// then on it stops at the time instead of finishing the work, so that nobody waits longer.
+function whole() {
+  const share = Math.min(GRADE_MS, 270); let purse = share * 4.5;
+  const go = (nodes) => `nodes ${nodes} movetime ${Math.round(purse > share * 1.7 ? purse : share * 0.8)}`;
+  return { look: () => go(115000), again: () => go(140000), took(ms) { purse = Math.min(share * 7, purse + share - ms); } };
+}
 const PACE_MS = Number(process.env.PACE_MS ?? 500); // least time before a reply, so the move can be seen
 const SAVE = path.join(DATA, 'current.json'), ARCHIVE = path.join(DATA, 'archive'), BIN = path.join(DATA, 'deleted');
 fs.mkdirSync(ARCHIVE, { recursive: true });
@@ -32,6 +43,16 @@ fs.mkdirSync(BIN, { recursive: true });
 // Deleted games can be brought back for a while. After 30 days they are gone.
 for (const f of fs.readdirSync(BIN)) { const p = path.join(BIN, f); if (Date.now() - fs.statSync(p).mtimeMs > 30 * 864e5) fs.rmSync(p); }
 fs.mkdirSync(GAMES, { recursive: true });
+
+// Writes a file whole or not at all. Another program may hold it for a moment (a virus scanner, a backup), so it is tried
+// again for a while. text is a function: a later try writes what is true by then.
+const later = new Map();
+function store(file, text, tries = 0) {
+  clearTimeout(later.get(file)); later.delete(file);
+  try { fs.writeFileSync(file + '.tmp', text()); fs.renameSync(file + '.tmp', file); } catch (e) {
+    if (tries < 100) later.set(file, setTimeout(store, 100, file, text, tries + 1)); else console.error(`${file} could not be saved. ${e.message}`);
+  }
+}
 
 // ---------- settings: what the player chose on the page, the same in every browser ----------
 const CHOICES = path.join(DATA, 'settings.json'), choices = { prefs: {}, opt: {}, lessons: {} };
@@ -42,7 +63,7 @@ try { const s = JSON.parse(fs.readFileSync(CHOICES, 'utf8')); for (const k in ch
 // upto is how many of the newest games are looked through.
 const PRACTICE = path.join(DATA, 'practice.json'), practice = { done: {}, hidden: {}, upto: ROUNDS };
 try { Object.assign(practice, JSON.parse(fs.readFileSync(PRACTICE, 'utf8'))); } catch { /* nothing practised yet */ }
-function keepPractice() { fs.writeFileSync(PRACTICE + '.tmp', JSON.stringify(practice)); fs.renameSync(PRACTICE + '.tmp', PRACTICE); }
+const keepPractice = () => store(PRACTICE, () => JSON.stringify(practice));
 
 // ---------- game state ----------
 // guest: { name, rating } stands for the opponent in a game imported from elsewhere, ended for its
@@ -66,17 +87,22 @@ function load(game) { // also games saved by older versions
   }
   return game;
 }
-let state = { pos: 1, game: blank() };
-try { const s = JSON.parse(fs.readFileSync(SAVE, 'utf8')); state = { pos: s.pos, game: load(s.game) }; } catch { /* first run */ }
-
-let board, fens;
+// The board after a game's last move and all its positions. Fails when the game cannot have happened.
+function replay({ startFen, moves }) {
+  const b = new Chess(startFen), all = [b.fen()];
+  for (const m of moves) { const x = b.parse(m.uci); if (!x) throw new Error(`${m.uci} is not legal there.`); b.make(x); all.push(b.fen()); }
+  return { b, all };
+}
+let state, board, fens;
 function rebuild() {
-  board = new Chess(state.game.startFen);
-  fens = [board.fen()];
-  for (const m of state.game.moves) { board.make(board.parse(m.uci)); fens.push(board.fen()); }
+  ({ b: board, all: fens } = replay(state.game));
   state.game.evals.length = Math.min(state.game.evals.length, fens.length);
 }
-rebuild();
+try { const s = JSON.parse(fs.readFileSync(SAVE, 'utf8')); state = { pos: s.pos, game: load(s.game) }; rebuild(); } catch (e) {
+  // The first run, or a game that cannot be read. That one is put aside, so that the app starts all the same.
+  if (fs.existsSync(SAVE)) { console.error(`The last game could not be read and was put aside. ${e.message}`); try { fs.renameSync(SAVE, path.join(DATA, 'current-unreadable.json')); } catch { /* another program holds it */ } }
+  state = { pos: 1, game: blank() }; rebuild();
+}
 
 const side = () => (board.turn ? 'b' : 'w');
 const whiteAt = (ply) => fens[ply].split(' ')[1] === 'w';
@@ -91,10 +117,7 @@ function result() {
 }
 const played = (n = state.game.moves.length) => state.game.moves.slice(0, n).map((m) => m.uci);
 
-function save() {
-  fs.writeFileSync(SAVE + '.tmp', JSON.stringify(state));
-  fs.renameSync(SAVE + '.tmp', SAVE);
-}
+const save = () => store(SAVE, () => JSON.stringify(state));
 const numberIn = (game, all) => (ply) => { const f = all[ply].split(' '); return `${f[5]}${f[1] === 'w' ? '.' : '...'} ${game.moves[ply].san}`; }; // "5. d3" or "5... Nd4"
 const numbered = (ply) => numberIn(state.game, fens)(ply);
 const grader = new Grader();
@@ -149,26 +172,59 @@ async function evaluate(startFen, moves, limits, count, goesOn, engine = judge) 
   if (!lines.length) lines.push({ uci: r.best, line: sanLine(fen, [r.best]), cp: 0 });
   return { fen, depth: r.depth, lines, cp: lines[0].cp, mate: lines[0].mate };
 }
+// Two moves side by side in one search, for a rating that hangs on a hair. What a search gets wrong it gets wrong for
+// both, so their difference is far more certain than that of two searches, and looking at two moves takes little time.
+async function duel({ startFen, moves, evals }, ply, [best, other], limits = live.again(), engine = judge) {
+  const a = evals[ply], sign = a.fen.split(' ')[1] === 'w' ? 1 : -1;
+  const { lines } = await engine.go(startFen, moves.slice(0, ply).map((m) => m.uci), `${limits} searchmoves ${best} ${other}`, { MultiPV: 2 });
+  const [x, y] = [best, other].map((u) => { const l = lines.find((k) => k.pv[0] === u); return l && (l.mate !== undefined ? { mate: l.mate * sign } : { cp: l.cp * sign }); });
+  if (x && y) a.duel = { move: moves[ply].uci, top: x, other: y };
+}
+// A move tried in place of another one, with what is known of the position before it (a) and after it (b).
+async function trial(startFen, before, u, a, b) {
+  const moves = [...before, u].map((x) => ({ uci: x })), ply = before.length;
+  const two = new Grader().close({ id: 'trial', you: 'w', startFen: '-', moves: [{ uci: u }], evals: [a, b] }, [a.fen, b.fen], 0), evals = []; evals[ply] = { ...a };
+  if (two) await duel({ startFen, moves, evals }, ply, two);
+  return { a: evals[ply], b };
+}
 let grading = false;
-const busy = new Set(), missing = () => { for (let p = fens.length - 1; p >= 0; p--) if (state.game.evals[p]?.fen !== fens[p] && !busy.has(state.game.id + p + fens[p])) return p; return -1; };
-async function fill(engine) {
-  for (let p; (p = missing()) >= 0;) {
-    const { game } = state, fen = fens[p], key = game.id + p + fen; busy.add(key);
+const skipped = new Set(); // positions Stockfish gave no answer for, until the next move
+const busy = new Set(), missing = (first = 0, end = Infinity) => { for (let p = Math.min(fens.length, end) - 1; p >= first; p--) { const key = state.game.id + p + fens[p]; if (state.game.evals[p]?.fen !== fens[p] && !busy.has(key) && !skipped.has(key)) return p; } return -1; };
+const unsure = new Set(), moveKey = (game, i) => `${game.id} ${i} ${game.moves[i].uci}`; // moves whose rating is not told yet, because it hangs on a hair
+async function fill(engine, game, pace, first = 0, end = Infinity) { // looks at the positions from first up to end, the last one first
+  for (let p; state.game === game && (p = missing(first, end)) >= 0;) {
+    const fen = fens[p], key = game.id + p + fen, here = () => state.game === game && fens[p] === fen, began = performance.now(); busy.add(key);
     try {
-      const e = await evaluate(game.startFen, played(p), `movetime ${game.guest ? Math.min(GRADE_MS, 300) : GRADE_MS}`, 4, p < fens.length - 1, engine);
-      if (state.game === game && fens[p] === fen) { game.evals[p] = e; save(); push(); if (result() && missing() < 0 && busy.size === 1) { archive(); tell('checked', checkState()); } }
+      const e = await evaluate(game.startFen, played(p), pace.look(), 4, p < fens.length - 1, engine);
+      if (!here()) continue;
+      game.evals[p] = e;
+      // With this position the move before it and the one after it may have both their sides.
+      const near = [p, p - 1].map((i) => [i, grader.close(game, fens, i)]).filter(([, two]) => two).map(([i, two]) => [i, two, moveKey(game, i)]);
+      near.forEach(([, , k]) => unsure.add(k));
+      try { save(); push(); for (const [i, two] of near) if (here()) await duel(game, i, two, pace.again(), engine); } finally { near.forEach(([, , k]) => unsure.delete(k)); }
+      pace.took(performance.now() - began);
+      if (!here()) continue;
+      if (near.length) { save(); push(); }
+      if (result() && missing() < 0 && busy.size === 1) { archive(); tell('checked', checkState()); }
+    } catch (err) {
+      if (engine.off || engine.closed) return; // the other one goes on
+      console.error(err); skipped.add(key);
     } finally { busy.delete(key); }
   }
 }
 async function fillEvals() {
+  skipped.clear();
   if (grading) return;
   grading = true;
   try {
-    // A whole game goes to two engines with one thread each, which takes half the time.
-    const many = fens.filter((f, p) => state.game.evals[p]?.fen !== f).length > 6;
-    if (many && !second) { second = new Stockfish({ Threads: 1, Hash: 64 }); second.dead.catch(() => { second = null; }); }
-    judge.options({ Threads: many ? 1 : 2 });
-    await Promise.all([fill(judge), ...(many && second ? [fill(second)] : [])]);
+    while (missing() >= 0 && !judge.off) {
+      // A whole game goes to two engines with one thread each, which takes half the time. Each gets its half of the game.
+      const { game } = state, left = fens.map((_, p) => p).filter((p) => game.evals[p]?.fen !== fens[p]), many = left.length > 6, half = left[left.length >> 1];
+      if (many && !second) { second = new Stockfish({ Threads: 1, Hash: 64 }); second.dead.catch(() => { second = null; }); }
+      judge.options({ Threads: many ? 1 : 2 });
+      if (many && second) { await Promise.all([judge.fresh(), second.fresh()]); await Promise.all([fill(judge, game, whole(), half), ...(second ? [fill(second, game, whole(), 0, half)] : [])]); }
+      else await fill(judge, game, many ? whole() : live);
+    }
   } finally { grading = false; }
 }
 // ---------- checking past games in the background ----------
@@ -178,12 +234,13 @@ const about = new Map(); // file name: { at: when it was written, plays, needs, 
 function lookAt(f) {
   let at; try { at = fs.statSync(path.join(ARCHIVE, f)).mtimeMs; } catch { return null; }
   const old = about.get(f); if (old?.at === at) return old;
-  const g = readGame(f), plays = !g.free && g.moves.some((m) => m.by === 'you'), needs = plays && !(g.evals.length > g.moves.length && g.evals.every(Boolean));
+  const g = readGame(f); let sound = true; try { new Chess(g.startFen); } catch { sound = false; } // older versions kept positions that cannot happen
+  const plays = sound && !g.free && g.moves.some((m) => m.by === 'you'), needs = plays && !(g.evals.length > g.moves.length && g.evals.every(Boolean));
   let spots = null; // worked out when practice is opened
   // row is the game in the list of past games, met what its bot remembers of it.
   const row = { id: g.id, you: g.you, bot: g.bot, guest: g.guest, free: g.free, played: g.played, moves: Math.ceil(g.moves.length / 2), result: g.result, accuracy: g.accuracy, clock: g.clock && { base: g.clock.base, inc: g.clock.inc }, opening: named(g), own: g.startFen !== START };
-  const seen = g.bot && g.bot !== 'coach' && !g.guest && !g.free && ['1-0', '0-1', '1/2-1/2'].includes(g.result?.score) ? { ...met(g), at } : null;
-  const news = { f, at, id: g.id, plays, needs, row, met: seen, get spots() { return spots ??= g.evals.some(Boolean) ? spotsIn(readGame(f)) : []; } };
+  const seen = sound && g.bot && g.bot !== 'coach' && !g.guest && !g.free && ['1-0', '0-1', '1/2-1/2'].includes(g.result?.score) ? { ...met(g), at } : null;
+  const news = { f, at, id: g.id, plays, needs, row, met: seen, get spots() { return spots ??= sound && g.evals.some(Boolean) ? spotsIn(readGame(f)) : []; } };
   about.set(f, news); return news;
 }
 // What the bots remember, from the newest games. The game on the board is not a memory yet.
@@ -220,8 +277,8 @@ async function checkGames() {
   try {
     for (let a; (a = waiting()[0]);) {
       if (!quiet) {
-        quiet = new Stockfish({ Threads: 1, Hash: 32 }); quiet.dead.catch(() => { quiet = null; });
-        try { os.setPriority(quiet.proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* then at normal priority */ }
+        quiet = new Stockfish({ Threads: 1, Hash: 64 }, ({ pid }) => { try { os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* then at normal priority */ } });
+        quiet.dead.catch(() => { quiet = null; });
       }
       try { if (await checkGame(a)) checking.done++; } catch (e) { failed.add(a.id); console.error(e); }
       tell('checked', checkState());
@@ -229,13 +286,18 @@ async function checkGames() {
   } finally { checking = null; quiet?.close(); quiet = null; tell('checked', checkState()); }
 }
 async function checkGame({ f, id, at }) { // true when it was saved
-  const game = readGame(f), r = game.result, b = new Chess(game.startFen), all = [b.fen()], moves = game.moves.map((m) => m.uci);
-  for (const u of moves) { b.make(b.parse(u)); all.push(b.fen()); }
+  const game = readGame(f), r = game.result, { all } = replay(game), moves = game.moves.map((m) => m.uci);
   const file = path.join(ARCHIVE, f), same = () => { try { return state.game.id !== id && fs.statSync(file).mtimeMs === at; } catch { return false; } };
-  for (let p = 0; p < all.length; p++) {
+  const grader2 = new Grader(), half = all.length >> 1, pace = whole(); await quiet.fresh();
+  for (let p = all.length - 1; p >= 0; p--) { // in the same order as when the game is opened, so the ratings are the same too
     while (grading || thinking) await new Promise((ok) => setTimeout(ok, 150));
     if (!same()) return false; // opened, changed or deleted in the meantime
-    if (game.evals[p]?.fen !== all[p]) game.evals[p] = await evaluate(game.startFen, moves.slice(0, p), `movetime ${Math.min(GRADE_MS, 300)}`, 4, p < moves.length, quiet);
+    if (game.evals[p]?.fen === all[p]) continue;
+    if (p === half - 1) await quiet.fresh();
+    const began = performance.now();
+    game.evals[p] = await evaluate(game.startFen, moves.slice(0, p), pace.look(), 4, p < moves.length, quiet);
+    const two = grader2.close(game, all, p); if (two) await duel(game, p, two, pace.again(), quiet);
+    pace.took(performance.now() - began);
   }
   if (!same()) return false;
   game.evals.length = all.length;
@@ -259,7 +321,7 @@ async function rivalTurn() {
     const c = game.clock, wait = Math.min(PACE_MS * (1 + Math.random() * 1.6), c ? c[side()] / 40 : Infinity);
     const [move] = await Promise.all([lessonMove(game) || chooseMove(rival, game.startFen, played(), bot(game.bot).play), new Promise((r) => setTimeout(r, wait))]);
     if (pos === state.pos) { play(move, 'rival'); thinking = false; changed(true); }
-  } catch (e) { console.error(e); } finally { thinking = false; }
+  } catch (e) { console.error(e); setTimeout(() => { if (pos === state.pos) rivalTurn(); }, 2000).unref?.(); } finally { thinking = false; }
   if (pos !== state.pos) rivalTurn(); // a takeback or new game came in between
 }
 
@@ -268,7 +330,7 @@ const pages = new Set();
 let threatFor = ['', []];
 function view() {
   settle();
-  const { game } = state, c = game.clock, now = fens.at(-1), r = result(), grades = grader.all(game, fens);
+  const { game } = state, c = game.clock, now = fens.at(-1), r = result(), grades = grader.all(game, fens).map((g, i) => (g && unsure.has(moveKey(game, i)) ? null : g));
   return {
     pos: state.pos, id: game.id, you: game.you, bot: game.bot, guest: game.guest || null, played: game.played || null, past: past(game), free: !!game.free, idle: !!game.idle, lesson: game.lesson || null, turn: side(), fens,
     moves: game.moves.map(({ san, uci: u, by }) => ({ san, uci: u, by })), grades,
@@ -329,7 +391,7 @@ let lastGame = ['', null];
 function spotOf(id, ply, more = []) {
   need(/^[\d-]{10,40}$/.test(id) && fs.existsSync(path.join(ARCHIVE, `${id}.json`)), 'That game is not saved here any more.');
   const file = path.join(ARCHIVE, `${id}.json`), tag = `${id} ${fs.statSync(file).mtimeMs}`;
-  if (lastGame[0] !== tag) { const game = readGame(`${id}.json`), b = new Chess(game.startFen), all = [b.fen()]; for (const m of game.moves) { b.make(b.parse(m.uci)); all.push(b.fen()); } lastGame = [tag, { game, all }]; }
+  if (lastGame[0] !== tag) { const game = readGame(`${id}.json`); lastGame = [tag, { game, all: replay(game).all }]; }
   const { game, all } = lastGame[1], a = game.evals[ply];
   need(Number.isInteger(ply) && ply >= 0 && ply < game.moves.length && a?.fen === all[ply] && a.lines.length && game.evals[ply + 1], 'No such position.');
   need(Array.isArray(more) && more.length <= 12, 'No such position.');
@@ -436,7 +498,7 @@ const actions = {
     const x = spotOf(id, ply, moves), g = new Chess(x.fen), m = g.parse(String(move));
     need(m, 'That move is not legal here.');
     const a = await lineEval(x), b = await lineEval(spotOf(id, ply, [...x.moves, uci(m)]), 1);
-    return tryOut({ fen: x.fen, prev: x.prev, move: uci(m), you: x.game.you, a, b });
+    return tryOut({ fen: x.fen, prev: x.prev, move: uci(m), you: x.game.you, ...await trial(x.game.startFen, [...x.game.moves.slice(0, ply).map((k) => k.uci), ...x.moves], uci(m), a, b) });
   },
   // The best answer to it, and whether the line is worth playing on.
   'player/answer': async ({ id, ply, moves }) => {
@@ -450,8 +512,9 @@ const actions = {
   'player/open': ({ id }) => {
     need(/^[\d-]+$/.test(id) && fs.existsSync(path.join(ARCHIVE, `${id}.json`)), 'That game is not saved here.');
     if (id === state.game.id) return;
-    settle(); archive();
     const { result: _, accuracy: __, ...game } = readGame(`${id}.json`);
+    try { replay(game); } catch { throw new Refused('This game cannot be shown. It starts from a position that cannot happen.'); }
+    settle(); archive();
     state.game = game;
     changed(true);
   },
@@ -493,7 +556,7 @@ const actions = {
       need(/^[\w -]{1,40}$/.test(name) && !['__proto__', 'constructor', 'prototype'].includes(name) && JSON.stringify(value ?? null).length < 2000, 'That setting cannot be saved.');
       choices[k][name] = value; (news[k] ??= {})[name] = value;
     }
-    fs.writeFileSync(CHOICES + '.tmp', JSON.stringify(choices)); fs.renameSync(CHOICES + '.tmp', CHOICES);
+    store(CHOICES, () => JSON.stringify(choices));
     tell('settings', news);
   },
   // Practice on an earlier position: the legal moves, then a verdict on the one tried.
@@ -502,10 +565,9 @@ const actions = {
     const { game } = state, fen = fens[plyOf(ply)], g = new Chess(fen), m = g.parse(String(move)), a = game.evals[ply];
     need(m, 'That move is not legal here.');
     need(a?.fen === fen, 'Still checking this position. Try again in a moment.');
-    const san = g.san(m), sign = g.turn ? -1 : 1, b = await evaluate(game.startFen, [...played(ply), uci(m)], `movetime ${GRADE_MS}`, 1);
-    const loss = a.lines[0].uci === uci(m) ? 0 : Math.max(0, (winChance(a) - winChance(b)) * sign);
-    const gone = a.lines[0].uci !== uci(m) && missedMate(a, b, !g.turn);
-    return { san, best: a.lines[0].uci === uci(m) || b.won !== undefined, ok: loss < 5 && !gone, cls: gone ? 'miss' : rate(loss), reply: b.lines[0]?.line[0] };
+    const past = played(ply), prev = ply ? { fen: fens[ply - 1], uci: past.at(-1) } : null, b = await evaluate(game.startFen, [...past, uci(m)], `movetime ${GRADE_MS}`, 1);
+    const { reply, ...r } = tryOut({ fen, prev, move: uci(m), you: game.you, ...await trial(game.startFen, past, uci(m), a, b) });
+    return { ...r, reply: reply?.san };
   },
 };
 

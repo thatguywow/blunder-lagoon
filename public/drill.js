@@ -3,7 +3,7 @@ import { COACH } from './bots.js';
 import { Chess, uci } from './chess.js';
 import { portrait } from './faces.js';
 import { ICON } from './icons.js';
-import { $, ARROW, CLASS, el, icon } from './basics.js';
+import { $, ARROW, CLASS, el, icon, praise, triedAs } from './basics.js';
 import { keep, pieceArt, prefs } from './settings.js';
 import { D, FILES, G, S, at, checks, drag, grid, playerOf, review, set, spots } from './state.js';
 import { moveSound, sound } from './sound.js';
@@ -149,11 +149,11 @@ function drillWords() { // { head, text, mood }
   }
   if (stage === 'check') return { head: 'Let me see', text: [`${S.moves.at(-1).san}.`] };
   if (stage === 'wrong') return { head: `${note.san} is not it`, mood: 'worried', cls: note.cls, text: [`${!later && D.moves[0] === info.played.uci ? 'That is the move from the game. ' : ''}${note.text}`, note.reply && !note.text.includes(note.reply.san) ? `The strongest answer is ${note.reply.san}.` : ''] };
-  if (stage === 'right') return { head: `${note.san} ${note.best ? 'is the best move' : 'works'}`, mood: 'joy', cls: note.best ? 'best' : note.cls, text: [note.text] };
+  if (stage === 'right') return { head: praise(note), mood: 'joy', cls: triedAs(note), text: [note.text] };
   const first = D.first || note, game = first.san === info.played.san ? '' : `In the game you played ${info.played.san}. ${info.played.text.replace(/^There was something stronger.*/, '')}`.trim();
   if (stage === 'shown') return { head: `The move is ${info.best.san}`, text: [info.tip.replace(/^(Better was|Also strong was) \S+ ?/, ''), game, 'It stays outstanding for next time.'] };
   const last = note?.given ? `The last move was ${note.san}.` : later ? `${note.san}: ${note.text.replace(/^It /, 'it ')}` : note.text;
-  return { head: later ? 'Line complete' : `${note.san} ${note.best ? 'is the best move' : 'works'}`, mood: 'joy', cls: later ? null : note.best ? 'best' : note.cls, text: [last, !later && !note.best ? `Even stronger was ${info.best.san}.` : '', game] };
+  return { head: later ? 'Line complete' : praise(note), mood: 'joy', cls: later ? null : triedAs(note), text: [last, !later && !note.best ? `Even stronger was ${info.best.san}.` : '', game] };
 }
 export function drawDrill() {
   const { stage, x, info } = D, w = drillWords(), n = D.list.length, box = $('drillFace');

@@ -18,6 +18,11 @@ export const $ = (id) => document.getElementById(id), boardEl = $('board'), piec
 // ---------- the coach ----------
 export const cap = (w) => w[0].toUpperCase() + w.slice(1);
 export const pct = (x) => (x === null ? '–' : x.toFixed(1));
+// What a move is told to be. Another one may be just as good as the engine's first choice.
+export const verdict = (g, m) => (g.cls === 'best' && g.best && g.best.uci !== m.uci ? 'is one of the best moves' : CLASS[g.cls][0]);
+// A move that was tried in place of the one played: its rating, and what a right one is called. equal: the move it is as good as.
+export const triedAs = (note) => (note.best ? 'best' : note.cls);
+export const praise = ({ san, best, equal }) => (equal ? `${san} is as good as ${equal}` : `${san} ${best ? 'is the best move' : 'works'}`);
 export const weak = (g) => BAD.includes(g?.cls);
 export const movesOf = (n) => `${n} move${n === 1 ? '' : 's'}`;
 export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };

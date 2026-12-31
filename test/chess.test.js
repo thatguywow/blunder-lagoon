@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Chess, START } from '../chess.js';
+import { Chess, START, whyNotPosition } from '../chess.js';
 
 // Published perft counts: exact numbers of legal move sequences.
 const PERFT = [
@@ -37,6 +37,16 @@ test('SAN disambiguation, castling, en passant, promotion', () => {
 });
 test('bad FEN is refused', () => {
   for (const f of ['', 'hello', '8/8/8/8/8/8/8/8 w - - 0 1', 'k7/1Q6/8/8/8/8/8/K7 w - - 0 1']) assert.throws(() => new Chess(f));
+});
+test('positions that cannot happen are refused, because Stockfish stops when it gets one', () => {
+  const why = (rows) => { for (const f of [`${rows} w - - 0 1`, `${rows.split('/').reverse().join('/').replace(/[a-z]/gi, (x) => (x < 'a' ? x.toLowerCase() : x.toUpperCase()))} b - - 0 1`]) { try { new Chess(f); } catch (e) { why.said = whyNotPosition(e); continue; } return 'fine'; } return why.said; }; // for both sides
+  assert.equal(why('4k3/8/8/8/8/P7/PPPPPPPP/4K3'), 'A side can have at most eight pawns.');
+  for (const bad of ['1q2k3/8/8/8/8/Q7/PPPPPPPP/3QK3', '4k3/8/8/8/8/NNN5/PPPPPPPP/4K3', '4k3/8/8/8/8/RRR5/PPPPPPPP/4K3', '4k3/8/8/8/8/B1B5/PPPPPPPP/4K3', '4k3/8/8/QQQQQ3/8/8/8/QQQQQ1K1']) assert.match(why(bad), /too many pieces/, bad);
+  // The most that promotion allows: a second queen for one pawn, nine queens for all, a third knight and a bishop of the same colour.
+  for (const ok of ['7k/8/8/8/8/Q7/PPPPPPP1/3QK3', '7k/8/8/8/8/8/PPPPPPPP/RNBQKBNR', 'k7/3p4/8/8/8/N1B5/PPPPPP2/RNBQKBNR', 'k7/pppppppp/8/8/8/2QQQQQ1/2QQQQ2/K7']) assert.equal(why(ok), 'fine', ok);
+});
+test('odd move counters are put right', () => {
+  for (const [given, want] of [['-5 -3', '0 1'], ['3.7 0', '3 1'], ['x y', '0 1'], ['1e9 1e9', '999 9999'], ['99999 100001', '999 9999'], ['12 40', '12 40']]) assert.equal(new Chess(`4k3/8/8/8/8/8/4P3/4K3 w - - ${given}`).fen(), `4k3/8/8/8/8/8/4P3/4K3 w - - ${want}`);
 });
 test('bishops: a draw only when all of them stand on one colour', () => {
   const end = (fen) => new Chess(fen).result();
