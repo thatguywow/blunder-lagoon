@@ -11,15 +11,20 @@ import { evalLabel, myFace } from './drawing.js';
 import { draw } from './screens.js';
 
 const wrongMoves = () => S.moves.map((m, i) => i).filter((i) => S.moves[i].by === 'you' && weak(S.grades[i]));
-export function startWalk() { set({ review: 'walk' }); go(0); }
+// Where the player left the review for its summary, to go on from there. Another game starts at the beginning.
+let left = { id: '', ply: 0 };
+export const leftAt = () => (left.id === S.id && left.ply > 0 && left.ply < S.moves.length ? left.ply : 0);
+export function startWalk() { set({ review: 'walk' }); go(leftAt()); }
 export const nextKey = () => S.summary?.key.find((x) => x >= reached());
-export const toSummary = () => { go(1e9); set({ review: 'summary' }); draw(); };
+export const toSummary = () => { left = { id: S.id, ply: reached() }; go(1e9); set({ review: 'summary' }); draw(); };
 export function endReview() { set({ review: null, retry: null }); go(1e9); }
+const tried = new Map(); // wrong tries per game and move, also after stopping in between
 export async function practise(i) { // put the board back to before a mistake and let the player find better
+  const g = S.grades[i], helped = !!show?.best || (!!g?.tip && !g.text.includes('Try ')); // the coach has named the better move
   if (!review) set({ review: 'walk' });
   go(i); draw();
   const r = await call('position', { ply: i });
-  if (r?.legal && ply() === i) { set({ retry: { i, legal: r.legal } }); draw(); }
+  if (r?.legal && ply() === i) { set({ retry: { i, legal: r.legal, helped } }); draw(); }
 }
 export async function attempt(m) {
   const mine = retry; mine.move = m; mine.note = null; set({ sel: null }); sound('move'); draw();
@@ -27,15 +32,16 @@ export async function attempt(m) {
   if (retry !== mine) return;
   if (!r) { set({ retry: null }); draw(); return; }
   mine.note = r; sound(r.ok ? 'check' : 'bad'); draw();
-  if (r.ok && FAULTY.includes(S.grades[mine.i]?.cls)) call('solved', { id: S.id, ply: mine.i, tries: 1 });
+  const key = `${S.id} ${mine.i}`, tries = (tried.get(key) || 0) + 1; tried.set(key, r.ok ? 0 : tries);
+  if (r.ok && FAULTY.includes(S.grades[mine.i]?.cls)) call('solved', { id: S.id, ply: mine.i, tries, helped: mine.helped });
 }
 export function retryWords() {
-  const { i, note, move } = retry, g = S.grades[i], rest = wrongMoves().filter((x) => x > i);
-  const leave = ['Stop', () => go(i + 1)], next = rest.length ? ['Next mistake', () => practise(rest[0]), true] : ['Back to summary', () => { set({ retry: null }); go(1e9); set({ review: 'summary' }); draw(); }, true];
-  if (!move) return { head: 'Find a better move', text: [show?.text || `You played ${S.moves[i].san} here. ${g?.text || ''}`], buttons: [['Show best', () => { set({ retry: null }); showBest(i); }], leave] };
+  const { i, note, move } = retry, g = S.grades[i], rest = wrongMoves().find((x) => x > i);
+  const leave = (words, main) => [words, () => go(i + 1), main]; // to the move this is about, where Retry was pressed
+  if (!move) return { head: 'Find a better move', text: [show?.text || `You played ${S.moves[i].san} here. ${g?.text || ''}`], buttons: [['Show best', () => { set({ retry: null }); showBest(i); }], leave('Stop')] };
   if (!note) return { head: 'Checking your move', text: [] };
-  if (note.ok) return { cls: note.best ? 'best' : note.cls, head: note.best ? `${note.san} is the best move` : `${note.san} works`, text: [note.best ? 'You found it.' : `Good enough. The engine liked ${g.best.san} a little more.`], buttons: [next, leave] };
-  return { cls: note.cls, head: `${note.san} is not it`, text: [note.reply ? `The strongest answer would be ${note.reply}.` : ''], buttons: [['Try again', () => { retry.move = null; retry.note = null; draw(); }, true], ['Show best', () => { set({ retry: null }); showBest(i); }], leave] };
+  if (note.ok) return { cls: note.best ? 'best' : note.cls, head: note.best ? `${note.san} is the best move` : `${note.san} works`, text: [note.best ? 'You found it.' : `Good enough. The engine liked ${g.best.san} a little more.`], buttons: rest === undefined ? [leave('Back to the game', true)] : [['Next mistake', () => practise(rest), true], leave('Back to the game')] };
+  return { cls: note.cls, head: `${note.san} is not it`, text: [note.reply ? `The strongest answer would be ${note.reply}.` : ''], buttons: [['Try again', () => { retry.move = null; retry.note = null; draw(); }, true], ['Show best', () => { set({ retry: null }); showBest(i); }], leave('Stop')] };
 }
 export function drawReview() {
   $('main').dataset.mode = screen === 'game' && review ? review : 'play';

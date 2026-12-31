@@ -62,7 +62,7 @@ async function bring(pgn, as) { // into the list, and straight to the review if 
   if (!'wb'.includes(as) && !prefs.handles.includes(as)) { prefs.handles = [...prefs.handles, as].slice(-6); keep(); }
   resetImport();
   const only = r.ids.length === 1 ? r.ids[0] : !r.ids.length && r.same.length === 1 ? r.same[0] : null;
-  if (only) return openGame(only, () => { set({ review: 'summary', overFor: '' }); });
+  if (only) return openGame(only, () => { set({ review: 'summary', overFor: '' }); if (r.known) toast(r.turned ? 'This game was here already. Now you see it from the other side.' : 'You imported this game before.'); });
   toast(r.ids.length ? `${r.ids.length} games imported.${r.known ? ` ${r.known} were here already.` : ''} Pick one to review.` : r.known ? 'You imported these already. They are in the list.' : `No game with ${as} in it.`); FILL.games();
 }
 async function showPlayer(site, user) { // the newest games of a player, to pick from
